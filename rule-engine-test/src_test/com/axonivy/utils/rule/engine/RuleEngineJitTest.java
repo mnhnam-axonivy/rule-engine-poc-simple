@@ -110,26 +110,6 @@ class RuleEngineJitTest {
     assertThat(after.getDiscount().intValue()).as("decided by the version of the project").isEqualTo(10);
   }
 
-  /**
-   * A file of New DMN Rule of vscode-designer, with a text, a number, a truth value and several outputs: the DMN
-   * engine finds no error and evaluates its placeholder rule. Its test there checks that the generator still writes it.
-   */
-  @Test
-  @SuppressWarnings("unchecked")
-  void generatedDmn_isValidAndRunsInTheDmnEngine() throws IOException {
-    String dmn = Files.readString(Project.current().directory().getParent()
-        .resolve("vscode-designer/extension/src/project-explorer/dmn-rule/fixtures/generated-rule.dmn"));
-    assertThat(RuleEngine.client().validate(dmn).messages()).extracting(Message::severity).doesNotContain(Message.ERROR);
-
-    ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "generated-rule",
-        RegisterVersionRequest.builder().content(dmn).source(VersionSource.API).build());
-    var input = Map.<String, Object>of("customerTier", "Gold", "amount", 1500, "vip", true);
-    var result = (Map<String, Object>) RuleEngine.evaluate("generated-rule", "generated_rule", input).results()
-        .get("generated_rule");
-    assertThat(result).as("the placeholder rule").containsEntry("discount", 0).containsEntry("reason", "")
-        .containsEntry("approved", false);
-  }
-
   /** The story of the demo: a rule owner changes a cell, the same invoice is priced otherwise, and back. */
   @Test
   void versionActivatedFromThePortal_isLiveAtOnce_andSurvivesRedeployment(BpmClient client) {

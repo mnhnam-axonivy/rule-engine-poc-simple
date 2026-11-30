@@ -10,8 +10,8 @@ The Axon Ivy Rules Engine is based on Kogito and Drools from the open source pro
   input and each result of the decision to process data.
 - **Rules change without deployment**: a new version of a model is live with the next evaluation.
   Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
-- **Start from your process data**: New DMN Rule in the menu of a project generates a ready-to-edit `.dmn` file from
-  fields of your data classes, and you only fill in the rules.
+- **Or map nothing**: name the inputs and results of a model like fields of your process data, and the Business
+  Rule Task finds them by name.
 - **Nothing to run beside the Axon Ivy Engine**: the DMN engine comes with the connector and keeps no data.
   Every evaluation carries the DMN file of the version.
 - **Edit rules in the browser**: the DMN editor of Apache KIE in a dialog, project `rule-engine-editor`, for the
@@ -59,21 +59,22 @@ The variables of the connector, in the variables of your application:
 
 ### 3. Use the Business Rule Task
 
-1. Put your `.dmn` file in the folder `dmn` of your project, or create one, see
-   [Create a DMN rule from your data classes](#4-create-a-dmn-rule-from-your-data-classes).
+1. Put your `.dmn` file in the folder `dmn` of your project, or write one, see
+   [Write a DMN rule](#4-write-a-dmn-rule).
 2. Add the element **BusinessRuleTask** from *Extensions › Program Elements* to your process.
 3. Select the decision in the dropdown **DMN decision**. It lists every `.dmn` file of the project and its decisions.
-4. Map its inputs and results: each one is a row with its name, its type below it and a script field.
+4. Open the group named like the selected decision, below the dropdown, and map its inputs and results: a script
+   field each, named like the input or result, with its type as tooltip.
 
-| Group | Row | Meaning |
+| Group | Field | Meaning |
 | --- | --- | --- |
-| Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
-| Input | One per input the decision needs | The process data the input reads: a field like `in.invoice.orderAmount`, or a calculation like `in.total * 2`. Every input needs one. |
-| Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. |
+| 📋 Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
+| 🔀 `model › decision` | 📥 One per input the decision needs | The process data the input reads: a field like `in.invoice.orderAmount`, or a calculation like `in.total * 2`. Every input needs one. |
+| 🔀 `model › decision` | 📤 One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a field. |
 
-The mask shows the rows of the first selected decision, as a mapping table. That needs the inscription view of the VS Code extension in `vscode-designer` of this repository: the
-inscription API builds the mask without the configuration of the element, so the released Designer shows the rows of
-every decision of the project.
+The inscription API builds the mask without the configuration of the element, so the mask has a group 🔀 for every
+entry of the dropdown. The element reads the group of its selected decision; the others are not used. The released
+Designer shows the mask as it is.
 
 An element that maps nothing of its decision, for example one saved before its mask had a mapping, finds the fields
 by name as before: an input `customerTier` reads the field `customerTier` of the process data, also of a nested data
@@ -93,7 +94,6 @@ or a result without a type, or with the type `Any`, is refused too.
 
 | Where | What is checked |
 | --- | --- |
-| New DMN Rule | The panel lists every field; a field of another type is marked *(unsupported type)* and cannot be chosen. |
 | The mask of the Business Rule Task | An input or a result of another type says *not supported* in its tooltip, and so does its decision in the dropdown. |
 | A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type, a field of another type, and process data that is a text where the model declares a number raise `rule:engine:mapping`. |
 | The Portal and the editor | **Check** reports the types that are not supported; such a model is not saved and not activated. |
@@ -115,21 +115,16 @@ catches all of them.
 | `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, a DMN file with a type that is not supported, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
 | `rule:engine:mapping` | No decision selected, an input has no process data, a result does not fit its field, or process data or a field has a type that is not supported. |
 
-### 4. Create a DMN rule from your data classes
+### 4. Write a DMN rule
 
-With the VS Code extension in `vscode-designer` of this repository:
-
-1. Right-click the project and choose **Axon Ivy › New › DMN Rule**, then enter its name. The name must not be taken
-   by another `.dmn` file of the project or of the projects it requires.
-2. A panel opens. Under **Inputs** and **Outputs**, search the fields of the data classes of the project and of the
-   projects it requires, and choose one per row; **Add more** adds a row. A field of the types String, Boolean and
-   the number types can be chosen; a field of another type is marked *(unsupported type)*. **Create decision table** writes
-   `dmn/<name>.dmn`, **Skip** keeps a table with one input and one output to rename.
-3. Write your rules above the placeholder rule, in the DMN editor.
-4. Select the decision in a Business Rule Task and map its inputs and results.
-
-The generated model has one input node per field, named like the field, and one decision table with a
-column per input and output: a string, a number or a boolean.
+1. Create `dmn/<name>.dmn` in your project and open it with the
+   [Apache KIE DMN editor for VS Code](https://marketplace.visualstudio.com/items?itemName=kie-group.vscode-extension-kogito-bundle). The name of the file is the
+   name of the model; it must not be taken by another `.dmn` file of the project or of the projects it requires.
+2. Add an input data node per input and a decision with a decision table. Give every input and every output column
+   a type: `string`, `number` or `boolean`.
+3. Name the inputs and outputs like fields of your process data, and the Business Rule Task finds them without a
+   mapping. Otherwise map them in its group.
+4. Write the rules, then select the decision in a Business Rule Task.
 
 ## Edit rules in the browser
 

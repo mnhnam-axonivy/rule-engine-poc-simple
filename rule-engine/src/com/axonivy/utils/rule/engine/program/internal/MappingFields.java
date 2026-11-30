@@ -9,7 +9,7 @@ import com.axonivy.utils.rule.engine.mapping.DmnType;
 
 /**
  * The mapping fields of the mask, for every choice of the decision dropdown: the inputs it reads and the results it
- * gives. The inscription view shows those of the first selected choice.
+ * gives. The mask has a group of them per choice; the element reads those of its selected choice.
  */
 final class MappingFields {
 
@@ -24,8 +24,11 @@ final class MappingFields {
     }
   }
 
-  /** What a choice of the decision dropdown maps: the inputs it reads and the results it gives. */
-  record Choice(List<Field> inputs, List<Field> outputs) {}
+  /**
+   * What a choice of the decision dropdown maps: the inputs it reads and the results it gives. Its label is the one of
+   * its entry in the dropdown.
+   */
+  record Choice(String label, List<Field> inputs, List<Field> outputs) {}
 
   private MappingFields() {}
 
@@ -66,7 +69,7 @@ final class MappingFields {
     var outputs = decision.outputs().stream()
         .map(output -> Field.of(Conf.outputKey(choice, decision.name(), output.name()), output.name(), output.type()))
         .toList();
-    return new Choice(inputs, outputs);
+    return new Choice(DecisionItems.label(model, decision.name()), inputs, outputs);
   }
 
   /** Every input of the model; every result, its decision named in the tooltip. */
@@ -79,6 +82,6 @@ final class MappingFields {
             .map(output -> new Field(Conf.outputKey(model, decision.name(), output.name()), output.name(),
                 typeHelp(output.type()) + EditorTexts.PART_SEPARATOR + decision.name(), ivyType(output.type()))))
         .toList();
-    return new Choice(inputs, outputs);
+    return new Choice(DecisionItems.label(model, null), inputs, outputs);
   }
 }

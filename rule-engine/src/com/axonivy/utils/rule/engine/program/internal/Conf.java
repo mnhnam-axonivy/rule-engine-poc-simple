@@ -3,8 +3,8 @@ package com.axonivy.utils.rule.engine.program.internal;
 /**
  * Keys of the element configuration, as stored in the process.
  * <p>A key of the mapping names the choice of {@link #DECISION} it belongs to:
- * <code>decision[&lt;choice&gt;].&lt;name&gt;</code>. The inscription view of the Designer shows such a field only
- * while the first selected decision is that choice.</p>
+ * <code>decision[&lt;choice&gt;].&lt;name&gt;</code>. The mask has a group of such fields per choice; the element
+ * reads those of the first selected decision.</p>
  */
 public interface Conf {
   /** Selected decision: <code>model#decision</code>, or <code>model</code> for all decisions of the model. */

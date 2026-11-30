@@ -36,7 +36,10 @@ import ch.ivyteam.ivy.process.program.ui.select.SelectItem;
 @IvyTest
 class TestProjectDmn {
 
-  /** Records what the element builds as inscription mask. */
+  /**
+   * Records what the element builds as inscription mask. A label or a field belongs to the group started last: the
+   * mask starts a group before it creates what goes into it.
+   */
   static class RecordingUi {
 
     final List<String> groups = new ArrayList<>();
@@ -46,18 +49,35 @@ class TestProjectDmn {
     final Map<String, String> fieldHelps = new LinkedHashMap<>();
     final Map<String, Class<?>> fieldTypes = new LinkedHashMap<>();
     final Map<String, List<SelectItem>> selects = new LinkedHashMap<>();
+    final Map<String, String> fieldGroups = new LinkedHashMap<>();
+    final Map<String, List<String>> groupLabels = new LinkedHashMap<>();
+    private String group;
 
     ProgramUiBuilder ui() {
       return (ProgramUiBuilder) Proxy.newProxyInstance(getClass().getClassLoader(),
           new Class<?>[] {ProgramUiBuilder.class}, (proxy, method, args) -> {
             String key = String.valueOf(args[0]);
             switch (method.getName()) {
-              case "group" -> groups.add(key);
-              case "label" -> labels.add(key);
-              default -> fields.add(key);
+              case "group" -> {
+                groups.add(key);
+                group = key;
+              }
+              case "label" -> {
+                labels.add(key);
+                groupLabels.computeIfAbsent(group, name -> new ArrayList<>()).add(key);
+              }
+              default -> {
+                fields.add(key);
+                fieldGroups.put(key, group);
+              }
             }
             return builder(method.getReturnType(), key);
           });
+    }
+
+    /** @return the fields of a group, in the order of the mask */
+    List<String> fieldsOf(String groupName) {
+      return fields.stream().filter(field -> groupName.equals(fieldGroups.get(field))).toList();
     }
 
     @SuppressWarnings("unchecked")
@@ -82,6 +102,13 @@ class TestProjectDmn {
         return method.getReturnType().isInstance(proxy) ? proxy : null;
       });
     }
+  }
+
+  /** @return the mapping group of an entry of the decision dropdown */
+  private static String mappingGroupOf(SelectItem item) {
+    int separator = item.id().indexOf(Conf.SEPARATOR);
+    return separator < 0 ? RuleTaskEditor.mappingGroup(item.id(), null)
+        : RuleTaskEditor.mappingGroup(item.id().substring(0, separator), item.id().substring(separator + 1));
   }
 
   @BeforeEach
@@ -261,18 +288,21 @@ class TestProjectDmn {
     var ui = new RecordingUi();
     new BusinessRuleTask().editor(ui.ui());
 
-    assertThat(ui.groups).as("the decision, the process data of its inputs and the fields of its results")
-        .containsExactly(RuleTaskEditor.DECISION_GROUP, RuleTaskEditor.INPUT_GROUP, RuleTaskEditor.OUTPUT_GROUP);
-    assertThat(ui.labels).as("a help on top of each group, instead of a remark in every row")
-        .containsExactly(RuleTaskEditor.DECISION_HELP, RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
+    assertThat(ui.groups.get(0)).isEqualTo(RuleTaskEditor.DECISION_GROUP);
     assertThat(ui.fields.get(0)).isEqualTo(Conf.DECISION);
+    assertThat(ui.groupLabels.get(RuleTaskEditor.DECISION_GROUP)).containsExactly(RuleTaskEditor.DECISION_HELP);
     var decisions = ui.selects.get(Conf.DECISION);
     assertThat(decisions).extracting(SelectItem::id).contains(
         "discount#discount",
         "invoice-approval#riskLevel", "invoice-approval#approval", "invoice-approval#dueDate",
         "invoice-approval");
-    assertThat(decisions).extracting(SelectItem::label).as("files are created in the menu of the project")
+    assertThat(decisions).extracting(SelectItem::label).as("no entry that creates a file")
         .doesNotContain("New DMN...");
+    assertThat(ui.groups.subList(1, ui.groups.size()))
+        .as("then a mapping group per entry of the dropdown, in its order, named like it")
+        .containsExactlyElementsOf(decisions.stream().map(TestProjectDmn::mappingGroupOf).toList())
+        .contains(RuleTaskEditor.mappingGroup("discount", "discount"), RuleTaskEditor.mappingGroup("invoice-approval", null))
+        .contains("🔀 invoice-discount › discount", "🔀 invoice-approval › all decisions");
     var discount = decisions.stream().filter(item -> item.id().equals("discount#discount")).findFirst().orElseThrow();
     assertThat(discount.label()).isEqualTo("discount › discount");
     assertThat(discount.description())
@@ -300,6 +330,19 @@ class TestProjectDmn {
     assertThat(ui.fieldLabels).as("only the inputs the decision needs")
         .doesNotContainKey(Conf.inputKey(dueDate, "amount"));
     assertThat(ui.fields).as("each field once").doesNotHaveDuplicates();
+    assertThat(ui.fieldGroups).as("each field in the group of its choice")
+        .containsEntry(Conf.DECISION, RuleTaskEditor.DECISION_GROUP)
+        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), RuleTaskEditor.mappingGroup("invoice-approval", "dueDate"))
+        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), RuleTaskEditor.mappingGroup("invoice-approval", "approval"))
+        .containsEntry(Conf.inputKey(allOfApproval, "amount"), RuleTaskEditor.mappingGroup("invoice-approval", null))
+        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), RuleTaskEditor.mappingGroup("invoice-approval", null));
+    String discount = RuleTaskEditor.mappingGroup("discount", "discount");
+    assertThat(ui.fieldsOf(discount)).as("the inputs of the decision, then its result")
+        .containsExactlyInAnyOrder(Conf.inputKey("discount#discount", "purchaseAmount"), Conf.inputKey("discount#discount", "type"),
+            Conf.inputKey("discount#discount", "country"), Conf.outputKey("discount#discount", "discount", "discount"))
+        .endsWith(Conf.outputKey("discount#discount", "discount", "discount"));
+    assertThat(ui.groupLabels.get(discount)).as("a help above the inputs and one above the results")
+        .containsExactly(RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
     assertThat(ui.fieldHelps).as("its type, the tooltip of its row; a type that is not supported says so")
         .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date · " + RuleTaskEditor.NOT_SUPPORTED)
         .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "boolean")

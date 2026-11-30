@@ -20,6 +20,14 @@ final class DecisionItems {
 
   private DecisionItems() {}
 
+  /**
+   * @param decision null for all decisions of the model
+   * @return the label of a choice, e.g. <code>invoice-discount › discount</code>; its mapping group is named alike
+   */
+  static String label(String model, String decision) {
+    return model + " › " + (decision == null ? "all decisions" : decision);
+  }
+
   static List<SelectItem> of(List<ProjectModel> models) {
     var items = new ArrayList<SelectItem>();
     for (var model : models) {
@@ -45,7 +53,7 @@ final class DecisionItems {
     boolean supported = UnsupportedTypes.of(info, decision.requiredInputs(), List.of(decision)).isEmpty();
     String description = model.location() + remark(supported) + EditorTexts.PART_SEPARATOR + "in: "
         + info.describeInputs(decision) + EditorTexts.PART_SEPARATOR + "out: " + DmnModelInfo.describeOutputs(decision);
-    return SelectItem.of(model.name() + Conf.SEPARATOR + decision.name(), model.name() + " › " + decision.name(),
+    return SelectItem.of(Conf.choice(model.name(), decision.name()), label(model.name(), decision.name()),
         supported ? Icons.DECISION : Icons.WARNING, description);
   }
 
@@ -55,7 +63,7 @@ final class DecisionItems {
     String description = model.location() + remark(supported) + EditorTexts.PART_SEPARATOR
         + "evaluates every decision of the model" + EditorTexts.PART_SEPARATOR + "in: "
         + DmnModelInfo.describe(info.inputNames(), info.inputTypes()) + EditorTexts.PART_SEPARATOR + "out: " + outputs;
-    return SelectItem.of(model.name(), model.name() + " › all decisions",
+    return SelectItem.of(Conf.choice(model.name(), null), label(model.name(), null),
         supported ? Icons.ALL_DECISIONS : Icons.WARNING, description);
   }
 

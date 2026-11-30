@@ -4,6 +4,10 @@ Replacement of the built-in Drools engine of Axon Ivy: DMN rules are evaluated b
 executor of Apache KIE, inside the Ivy Engine, and are used in processes through the program element
 **Business Rule Task**.
 
+The simple variant of [rule-engine-poc](https://github.com/mnhnam-axonivy/rule-engine-poc): no VS Code extension and
+no changed process editor. The Business Rule Task is mapped in the inscription view of the released Designer, with a
+mapping group per decision, see [The mask of the Business Rule Task](#the-mask-of-the-business-rule-task).
+
 User documentation: [rule-engine-product/README.md](rule-engine-product/README.md).
 
 ```
@@ -11,7 +15,7 @@ User documentation: [rule-engine-product/README.md](rule-engine-product/README.m
  ┌──────────────────────────────────────────────────────────────────────────┐
  │ Ivy project                      rule-engine connector                   │
  │   dmn/*.dmn                        versions: files of the app            │
- │   process with      validate,      client, mapping, generator            │
+ │   process with      validate,      client, mapping                       │
  │   Business Rule Task ──────────►   DMN engine of the Kogito JIT executor │
  │                      evaluate      (Drools DMN, interpreted; every call  │
  │                                    carries the DMN file, nothing is kept)│
@@ -23,7 +27,7 @@ User documentation: [rule-engine-product/README.md](rule-engine-product/README.m
 
 | Module | Content |
 | --- | --- |
-| [rule-engine](rule-engine) | Ivy connector: program element `BusinessRuleTask`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine, mapping, DMN generator, Java API `RuleEngine`. |
+| [rule-engine](rule-engine) | Ivy connector: program element `BusinessRuleTask`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine, mapping, Java API `RuleEngine`. |
 | [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
 | [rule-engine-demo](rule-engine-demo) | The demo: an invoice with five lines whose discount is decided by one decision table, `dmn/invoice-discount.dmn`, from the customer tier and the order amount; a page to change the invoice and see the rule that decided. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and with the real one. |
@@ -60,6 +64,25 @@ Designer serves it too. To upgrade, put the file of the new release (`npm pack
 
 A Maven build rewrites the `target` folders of the projects that a running Designer uses: stop the engine of the
 Designer first, or it redeploys the application.
+
+## The mask of the Business Rule Task
+
+The inscription API of 14.0.1 builds the mask of a program element once, without its configuration: it cannot show
+the fields of the selected decision only. Instead of changing the inscription view, the mask has a group for every
+entry of the decision dropdown, and the element reads the group of its selected decision.
+
+| Group | Content |
+| --- | --- |
+| 📋 Decision | The dropdown **DMN decision**: `model › decision`, or `model › all decisions` for a model with several. |
+| 🔀 `model › decision`, one per entry of the dropdown | 📥 Inputs: a script field per input the decision needs, named like it, for the process data it reads. 📤 Results: a script field per result, for the field it fills. Each field has the type of its input or result as tooltip and requires the matching Ivy type. |
+
+- Map the group named like the selected decision; the others are not used. The Designer opens the first group only.
+- An element that maps nothing of its decision finds the fields by name: each input reads the process data field
+  with its name, also in a nested data class, each result fills it. The Runtime Log says so.
+- The keys are those of rule-engine-poc, `decision[<model>#<decision>].input.<name>` and `.output.<name>`
+  (`RuleTaskEditor`, `Conf`): a process maps the same way in both.
+- The mask grows with the decisions of the project and the projects it requires: a group per decision, and one for
+  all decisions of a model with several. A model with three decisions brings four groups.
 
 ## Packages of the connector
 
@@ -126,8 +149,7 @@ Evaluating models that change at runtime works without code generation and witho
   in memory with the DMN engine of Drools, the same engine Kogito uses, and evaluates it. No KieContainer, no
   restart, no data kept between calls. `JitDmnEngine` does the same inside the Ivy Engine.
 - Kogito's Quarkus extension is not used: it compiles models at build time, which is the opposite of what we need.
-- Versions: Apache KIE 10.2.0. It reads DMN 1.1 to 1.6. The generator writes DMN 1.5, which the KIE editor upgrades
-  to 1.6 on save.
+- Versions: Apache KIE 10.2.0. It reads DMN 1.1 to 1.6; the KIE editor saves DMN 1.6.
 - Inputs are checked against the allowed values of their type: `"Platinum"` for a type that allows `"Gold"` and
   `"Silver"` fails the evaluation. A value of the wrong base type, e.g. a text for a number, is not refused: the
   expressions that use it give null.
@@ -177,7 +199,7 @@ Build the Portal with `mvn install -f portal-components` and `mvn verify -f port
 ## Decisions taken in this implementation
 
 - **One Ivy connector, the DMN engine of Apache KIE.** `rule-engine` holds everything of ours: the versions, the
-  client, the mapping, the generator and the editor. The DMN engine is the one of the Kogito JIT executor, a Maven
+  client, the mapping and the editor. The DMN engine is the one of the Kogito JIT executor, a Maven
   dependency of `rule-engine` that runs in the Ivy Engine; there is no container.
 - **Every evaluation carries the DMN file.** The DMN engine keeps nothing, so a restart or several engines change
   nothing. The price is the compilation of the model with each evaluation, see
@@ -187,12 +209,10 @@ Build the Portal with `mvn install -f portal-components` and `mvn verify -f port
   change the same model at the same moment are not coordinated.
 - **Dropdown**: the inscription API of 14.0.1 has no single-select and no button. The decision dropdown is the
   multi-select widget, the first selected entry is used.
-- **New DMN Rule**: a `.dmn` file is created in the menu of a project, Axon Ivy > New > DMN Rule of the VS Code
-  extension in `vscode-designer/`. The Business Rule Task only selects decisions of existing files.
-- **The mask needs the inscription view of this repo**: the inscription API builds the mask without the configuration
-  of the element, so its groups Input and Output hold the mapping fields of every decision of the project. The
-  inscription view in `process-editor/`, which the extension in `vscode-designer/` is built with, shows those of the
-  first selected decision only, as a mapping table. The released Designer shows all of them.
+- **A `.dmn` file is written with the DMN editor**, e.g. the Apache KIE DMN editor for VS Code, and put into the
+  folder `dmn` of the project. The Business Rule Task only selects decisions of existing files.
+- **A mapping group per decision, in the released Designer**: see
+  [The mask of the Business Rule Task](#the-mask-of-the-business-rule-task).
 - **Explicit mapping**: each input of the decision reads the process data chosen for it, a field or a calculation;
   each result fills the field chosen for it. An input without process data stops the element, a result without a
   field is not written. An element that maps nothing of its decision, e.g. one saved before the mask had a mapping,
