@@ -23,7 +23,6 @@
   </distributionManagement>
   <properties>
     <ivy.engine.version>14.0.0</ivy.engine.version>
-    <build.plugin.version>14.0.0-SNAPSHOT</build.plugin.version>
   </properties>
   <dependencies>
     <dependency>
@@ -77,6 +76,7 @@
       <plugin>
         <groupId>com.axonivy.ivy.ci</groupId>
         <artifactId>project-build-plugin</artifactId>
+        <version>14.0.1</version>
         <extensions>true</extensions>
       </plugin>
       <plugin>
