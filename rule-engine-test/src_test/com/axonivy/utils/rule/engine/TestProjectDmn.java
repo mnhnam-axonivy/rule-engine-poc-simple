@@ -3,13 +3,9 @@ package com.axonivy.utils.rule.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,69 +16,16 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
 import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
-import com.axonivy.utils.rule.engine.program.internal.Conf;
-import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.IvyTest;
-import ch.ivyteam.ivy.process.program.ui.ProgramUiBuilder;
-import ch.ivyteam.ivy.process.program.ui.ProgramWidget;
-import ch.ivyteam.ivy.process.program.ui.select.SelectItem;
 
 /**
- * The .dmn files of a project: what they offer and how the inscription mask lists and maps them.
+ * A project's .dmn files: what they offer and what a version changes.
  */
 @IvyTest
 class TestProjectDmn {
-
-  /** Records what the element builds as inscription mask. */
-  static class RecordingUi {
-
-    final List<String> groups = new ArrayList<>();
-    final List<String> fields = new ArrayList<>();
-    final List<String> labels = new ArrayList<>();
-    final Map<String, String> fieldLabels = new LinkedHashMap<>();
-    final Map<String, String> fieldHelps = new LinkedHashMap<>();
-    final Map<String, Class<?>> fieldTypes = new LinkedHashMap<>();
-    final Map<String, List<SelectItem>> selects = new LinkedHashMap<>();
-
-    ProgramUiBuilder ui() {
-      return (ProgramUiBuilder) Proxy.newProxyInstance(getClass().getClassLoader(),
-          new Class<?>[] {ProgramUiBuilder.class}, (proxy, method, args) -> {
-            String key = String.valueOf(args[0]);
-            switch (method.getName()) {
-              case "group" -> groups.add(key);
-              case "label" -> labels.add(key);
-              default -> fields.add(key);
-            }
-            return builder(method.getReturnType(), key);
-          });
-    }
-
-    @SuppressWarnings("unchecked")
-    private Object builder(Class<?> type, String key) {
-      return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {type}, (proxy, method, args) -> {
-        if (method.getName().equals("create")) {
-          return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ProgramWidget.class},
-              (widget, call, params) -> null);
-        }
-        if (method.getName().equals("items") && args != null) {
-          selects.put(key, (List<SelectItem>) args[0]);
-        }
-        if (method.getName().equals("label") && args != null) {
-          fieldLabels.put(key, (String) args[0]);
-        }
-        if (method.getName().equals("help") && args != null) {
-          fieldHelps.put(key, (String) args[0]);
-        }
-        if (method.getName().equals("requireType") && args != null) {
-          fieldTypes.put(key, (Class<?>) args[0]);
-        }
-        return method.getReturnType().isInstance(proxy) ? proxy : null;
-      });
-    }
-  }
 
   @BeforeEach
   public void refresh() {
@@ -103,7 +46,7 @@ class TestProjectDmn {
     assertThat(discount.hash()).hasSize(64).isEqualTo(DmnHash.of(discount.content().replace("\n", "\r\n")));
   }
 
-  /** An engine keeps a deployed project packed: its directory is the .iar, a zip with the files under META-INF/ivy. */
+  /** An engine keeps a deployed project packed as an .iar: a zip with the files under META-INF/ivy. */
   @Test
   void dmnFilesOfAPackedProject_areFound() throws IOException {
     Path iar = Files.createTempFile("packed-project", ".iar");
@@ -131,7 +74,7 @@ class TestProjectDmn {
       try {
         Files.deleteIfExists(iar);
       } catch (IOException ex) {
-        iar.toFile().deleteOnExit(); // still open: ProjectDmnFiles keeps packed projects open
+        iar.toFile().deleteOnExit(); // ProjectDmnFiles keeps packed projects open
       }
     }
   }
@@ -152,7 +95,7 @@ class TestProjectDmn {
     assertThat(info.decision("dueDate").orElseThrow().typeRef()).isEqualTo("date");
   }
 
-  /** The model of the demo: one decision table with two outputs. */
+  /** The demo model: one decision table with two outputs. */
   @Test
   void modelOfTheDemo() {
     var file = ProjectDmnFiles.find(Project.current(), "invoice-discount").orElseThrow();
@@ -186,9 +129,8 @@ class TestProjectDmn {
   }
 
   /**
-   * A table with several output columns gives one row, the entries of a structure, unless its hit policy gives every
-   * matching rule: then it gives one result, the list of its rows. A table with one output column gives a list then
-   * too, unless it aggregates the values to one, e.g. to their sum.
+   * A table with several output columns gives one row, a structure. If its hit policy returns every matching rule, the
+   * result is one list of rows. A one-column table then gives a list too, unless it aggregates them, e.g. to a sum.
    */
   @Test
   void tableThatGivesEveryMatchingRule_givesOneResult_aList() {
@@ -209,8 +151,8 @@ class TestProjectDmn {
   }
 
   /**
-   * The inputs and results of a model are texts, numbers and truth values. A type that the file defines counts as
-   * what it stands for. An input or a result without a type, or with the type Any, is not supported either.
+   * Inputs and results may be texts, numbers and truth values. A type the file defines counts as its underlying type.
+   * A missing type, or the type Any, is not supported.
    */
   @Test
   void typesThatAreNotSupported_ofAModel() {
@@ -236,7 +178,7 @@ class TestProjectDmn {
         .endsWith("Supported are string, number and boolean.");
   }
 
-  /** The fields that processes map: the decisions, the inputs they need and the results they give, with their types. */
+  /** Fields are what processes map: the decisions, the inputs they need, the results they give, and their types. */
   @Test
   void fieldChanges_ofAVersionAgainstTheFileOfTheProject() {
     String file = ProjectDmnFiles.load(ProjectDmnFiles.find(Project.current(), "discount").orElseThrow()).content();
@@ -252,62 +194,7 @@ class TestProjectDmn {
         .containsExactly("the decision 'discount' is gone", "the decision 'other' is new");
     String unneeded = "<inputData id=\"_input_region\" name=\"region\"><variable id=\"_input_var_region\" name=\"region\"/></inputData>";
     assertThat(FieldChanges.between(project, DmnModelInfo.parse(file.replace("  <decision ", "  " + unneeded + "\n  <decision "))))
-        .as("a Business Rule Task with all decisions of the model maps every input of the model")
+        .as("a call of all decisions of the model reads every input of the model")
         .containsExactly("the model has the new input 'region', which no decision needs");
-  }
-
-  @Test
-  void inscriptionMask_listsDmnFilesAndTheirDecisions() {
-    var ui = new RecordingUi();
-    new BusinessRuleTask().editor(ui.ui());
-
-    assertThat(ui.groups).as("the decision, the process data of its inputs and the fields of its results")
-        .containsExactly(RuleTaskEditor.DECISION_GROUP, RuleTaskEditor.INPUT_GROUP, RuleTaskEditor.OUTPUT_GROUP);
-    assertThat(ui.labels).as("a help on top of each group, instead of a remark in every row")
-        .containsExactly(RuleTaskEditor.DECISION_HELP, RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
-    assertThat(ui.fields.get(0)).isEqualTo(Conf.DECISION);
-    var decisions = ui.selects.get(Conf.DECISION);
-    assertThat(decisions).extracting(SelectItem::id).contains(
-        "discount#discount",
-        "invoice-approval#riskLevel", "invoice-approval#approval", "invoice-approval#dueDate",
-        "invoice-approval");
-    assertThat(decisions).extracting(SelectItem::label).as("files are created in the menu of the project")
-        .doesNotContain("New DMN...");
-    var discount = decisions.stream().filter(item -> item.id().equals("discount#discount")).findFirst().orElseThrow();
-    assertThat(discount.label()).isEqualTo("discount › discount");
-    assertThat(discount.description())
-        .as("the inputs and outputs of the decision, with their types")
-        .contains("in: purchaseAmount (number), type (string), country (string) · out: discount (number)")
-        .doesNotContain(RuleTaskEditor.NOT_SUPPORTED);
-    assertThat(decisions).filteredOn(item -> item.description().contains(RuleTaskEditor.NOT_SUPPORTED))
-        .as("a choice with a date says that it is not supported").extracting(SelectItem::id)
-        .contains("invoice-approval#dueDate", "invoice-approval").doesNotContain("invoice-approval#riskLevel");
-  }
-
-  @Test
-  void inscriptionMask_mapsTheInputsAndResultsOfEachChoice() {
-    var ui = new RecordingUi();
-    new BusinessRuleTask().editor(ui.ui());
-
-    String dueDate = Conf.choice("invoice-approval", "dueDate");
-    String approval = Conf.choice("invoice-approval", "approval");
-    String allOfApproval = Conf.choice("invoice-approval", null);
-    assertThat(ui.fieldLabels).as("a script field per input and result of a choice, named like it")
-        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "invoiceDate")
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "fourEyes")
-        .containsEntry(Conf.inputKey(allOfApproval, "amount"), "amount")
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "fourEyes");
-    assertThat(ui.fieldLabels).as("only the inputs the decision needs")
-        .doesNotContainKey(Conf.inputKey(dueDate, "amount"));
-    assertThat(ui.fields).as("each field once").doesNotHaveDuplicates();
-    assertThat(ui.fieldHelps).as("its type, the tooltip of its row; a type that is not supported says so")
-        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date · " + RuleTaskEditor.NOT_SUPPORTED)
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "boolean")
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval");
-    assertThat(ui.fieldTypes).as("the Ivy type of the DMN type, which the Designer checks the process data against")
-        .containsEntry(Conf.inputKey("discount#discount", "purchaseAmount"), Number.class)
-        .containsEntry(Conf.inputKey("discount#discount", "type"), String.class)
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), Boolean.class)
-        .doesNotContainKey(Conf.inputKey(dueDate, "invoiceDate"));
   }
 }

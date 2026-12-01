@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/variables.json
 Variables:
   RuleEngine:
-    # Seconds to wait for the result of a decision, before the BPMN error rule:engine:timeout is raised.
-    # Holds for every Business Rule Task of the application.
+    # Seconds to wait for a decision result before raising the BPMN error rule:engine:timeout.
+    # Applies to every decision of the application.
     TimeoutSeconds: "10"
-    # "true" stores the .dmn files of a project as versions in the file area of the application: when the project
-    # starts and when a file has changed. "false" leaves the versions to you (API or Rules UI).
+    # "true": evaluating a decision stores the project's .dmn file as a version in the application's file area,
+    # if the file is new or has changed. "false": you manage the versions yourself (API or Rules UI).
     AutoDeploy: "true"

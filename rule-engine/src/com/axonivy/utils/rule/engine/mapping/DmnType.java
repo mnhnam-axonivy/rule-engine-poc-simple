@@ -7,8 +7,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The type mapping of this version: a text, a number and a truth value. Each is a type of DMN, and the types of
- * process data that are mapped to it.
+ * The supported types: text, number and boolean. Each is a DMN type and the process data types mapped to it.
  *
  * <table>
  * <caption>The supported types</caption>
@@ -19,21 +18,19 @@ import java.util.Set;
  * primitives</td></tr>
  * </table>
  *
- * <p>Every other type is refused: a date, a time, a duration, an enum, a data class, a list, and an input or result
- * of a model that declares no type or <code>Any</code>. The checks are in
- * {@link ValueConverter} (the values of a Business Rule Task) and in
- * {@link com.axonivy.utils.rule.engine.dmn.UnsupportedTypes} (the types a model declares). New DMN Rule of the Designer
- * offers the fields of the same types: its table in vscode-designer follows this one.</p>
+ * <p>Every other type is refused: date, time, duration, enum, data class, list, and a model input or result with no
+ * type or <code>Any</code>. {@link ValueConverter} checks the field values, and
+ * {@link com.axonivy.utils.rule.engine.dmn.UnsupportedTypes} checks the types a model declares.</p>
  */
 public enum DmnType {
 
-  STRING("string", String.class),
-  BOOLEAN("boolean", Boolean.class),
-  NUMBER("number", Number.class);
+  STRING("string"),
+  BOOLEAN("boolean"),
+  NUMBER("number");
 
-  /** The supported types as a .dmn file names them, for a message. */
+  /** The supported type names in a .dmn file, for messages. */
   public static final String DMN_NAMES = "string, number and boolean";
-  /** The supported types as process data has them, for a message. */
+  /** The supported Java field types, for messages. */
   public static final String JAVA_NAMES = "String, Boolean and Number (Integer, Long, Double, Float, BigDecimal and the like)";
 
   private static final Set<Class<?>> BOOLEANS = Set.of(Boolean.class, boolean.class);
@@ -43,26 +40,19 @@ public enum DmnType {
       int.class, long.class, short.class, byte.class, double.class, float.class);
 
   private final String dmnName;
-  private final Class<?> ivyType;
 
-  DmnType(String dmnName, Class<?> ivyType) {
+  DmnType(String dmnName) {
     this.dmnName = dmnName;
-    this.ivyType = ivyType;
   }
 
-  /** @return the name of the type in a .dmn file, e.g. <code>number</code> */
+  /** Returns the type name in a .dmn file, e.g. <code>number</code>. */
   public String dmnName() {
     return dmnName;
   }
 
-  /** @return the Ivy type that takes every value of this type: the mask of the Business Rule Task requires it */
-  public Class<?> ivyType() {
-    return ivyType;
-  }
-
   /**
    * @param name the type of an input or result as {@link com.axonivy.utils.rule.engine.dmn.DmnModelInfo} reads it
-   * @return the supported type of that name; empty for every other type, also for none and for Any
+   * @return the supported type of that name; empty for any other, including no type and Any
    */
   public static Optional<DmnType> ofDmn(String name) {
     for (DmnType type : values()) {
@@ -73,10 +63,7 @@ public enum DmnType {
     return Optional.empty();
   }
 
-  /**
-   * @param type the declared type of a field of the process data
-   * @return the DMN type it is mapped to; empty if the type is not supported
-   */
+  /** Returns the DMN type for the declared type of a process data field; empty if it is not supported. */
   public static Optional<DmnType> ofJava(Type type) {
     if (type == String.class) {
       return Optional.of(STRING);
@@ -90,7 +77,7 @@ public enum DmnType {
     return Optional.empty();
   }
 
-  /** @return the DMN type of a value of the process data; empty for null and for a value of another type */
+  /** Returns the DMN type of a process data value; empty for null or an unsupported type. */
   public static Optional<DmnType> ofValue(Object value) {
     return value == null ? Optional.empty() : ofJava(value.getClass());
   }

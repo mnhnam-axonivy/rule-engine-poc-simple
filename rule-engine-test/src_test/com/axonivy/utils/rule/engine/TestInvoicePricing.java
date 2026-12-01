@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.demo.Invoice;
 import com.axonivy.utils.rule.engine.demo.InvoiceSamples;
-import com.axonivy.utils.rule.engine.program.internal.RuleErrors;
+import com.axonivy.utils.rule.engine.decision.RuleErrors;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.VersionStore;
@@ -22,9 +22,9 @@ import ch.ivyteam.ivy.environment.AppFixture;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The callable InvoicePricing of the demo: the lines are summed, the Business Rule Task maps the customer tier and
- * the order amount to the runtime and the discount back into the invoice, where it is applied. The runtime is
- * {@link MockDmnEngine}, answering what the DMN engine answers for the sample invoice.
+ * The demo callable InvoicePricing. It sums the lines and sends the customer tier and order amount to the DMN engine
+ * through RuleEngine/Decide. The discount comes back into the invoice and is applied. {@link MockDmnEngine} answers
+ * as the real engine would for the sample invoice.
  */
 @IvyProcessTest(enableWebServer = true)
 class TestInvoicePricing {
@@ -61,7 +61,7 @@ class TestInvoicePricing {
     assertThat(invoice.getDiscountReason()).isEqualTo("Silver customer");
     assertThat(invoice.getDiscountAmount()).isEqualByComparingTo("184.00");
     assertThat(invoice.getTotal()).isEqualByComparingTo("9016.00");
-    assertThat(TestBusinessRuleTask.decidedBy(execution, "invoice-discount")).as("stored on the case").isEqualTo(1);
+    assertThat(TestDecide.decidedBy(execution, "invoice-discount")).as("stored on the case").isEqualTo(1);
   }
 
   @Test

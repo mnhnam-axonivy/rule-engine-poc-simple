@@ -31,36 +31,36 @@ import ch.ivyteam.ivy.application.app.Application;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * What the tab "Rule Management" of the Axon Ivy Portal shows and changes. The Portal calls it through the
- * callable sub process <code>Portal/RuleManagement</code> of this project.
+ * Backs the "Rule Management" tab of the Axon Ivy Portal. The Portal calls it through the callable sub process
+ * <code>Portal/RuleManagement</code> of this project.
  *
- * <p>The Portal has no dependency on the rule engine. It finds the callable by its signatures in the security
- * context, the way it finds Smart Workflow, and shows the tab only if it is there. So everything that crosses
- * is a JDK type: String, Integer, Boolean, List and Map.</p>
+ * <p>The Portal does not depend on the rule engine. It finds the callable by its signatures in the security context,
+ * as it finds Smart Workflow, and shows the tab only if the callable exists. So only JDK types cross: String,
+ * Integer, Boolean, List and Map.</p>
  *
- * <p>The versions are stored in the file area of this application ({@link VersionStore}). The DMN engine checks a
- * model before it is saved. The rules are changed in the dialog RuleEditor of the project rule-engine-editor, which
- * uses {@link #content}, {@link #validate} and {@link #save}; the Portal opens it through {@link #info()}'s
- * editorLink.</p>
+ * <p>Versions are stored in the application's file area ({@link VersionStore}). The DMN engine checks a model before
+ * it is saved. Rules are edited in the RuleEditor dialog of the project rule-engine-editor, which uses
+ * {@link #content}, {@link #validate} and {@link #save}. The Portal opens it with the editorLink of
+ * {@link #info()}.</p>
  *
  * <p>Every call answers with a <code>result</code> and an <code>error</code>. On success the error is null.
- * Otherwise it is a map with <code>code</code> (TIMEOUT, an error code such as
- * INVALID_MODEL, UNSUPPORTED_TYPE, MODEL_NOT_FOUND, INVALID_STATE or FIELDS_CHANGED, or FAILED), <code>message</code>
- * and <code>details</code> (the findings of the DMN engine, the types that are not supported, or the changed fields,
- * as text).</p>
+ * Otherwise it is a map with <code>code</code>, <code>message</code> and <code>details</code>. The code is TIMEOUT,
+ * FAILED, or an error code such as INVALID_MODEL, UNSUPPORTED_TYPE, MODEL_NOT_FOUND, INVALID_STATE or FIELDS_CHANGED.
+ * The details are text: the DMN engine's findings, the unsupported types, or the changed fields.</p>
  *
- * <p>The inputs and results of a model are texts, numbers and truth values: a model with another type, e.g. a date or
- * a list, is not valid, is not stored and does not go live. See {@link UnsupportedTypes}.</p>
+ * <p>Model inputs and results must be text, number or boolean. A model with another type, e.g. a date or a list, is
+ * invalid, is not stored and does not go live. See {@link UnsupportedTypes}.</p>
  *
- * <p>A rule owner changes the rules of a model: its conditions and their results. A version that also changes its
- * fields, the decisions with the inputs they need and the results they give, does not go live: the processes map the
- * fields of the .dmn file of the project, and need to be changed first. See {@link FieldChanges}.</p>
+ * <p>A rule owner may change the rules of a model: their conditions and results. A version that also changes the
+ * fields (the decisions, their inputs and their results) does not go live. Processes map the fields of the project's
+ * .dmn file, so they must be changed first. See {@link FieldChanges}.</p>
  *
- * <p>Model names are the names of the .dmn files, as in the Business Rule Task.</p>
+ * <p>Model names are the .dmn file names, as in the <code>decision</code> parameter of
+ * <code>RuleEngine/Decide</code>.</p>
  */
 public final class RuleManagement {
 
-  /** The process start of the DMN editor dialog: process/RuleEditor.p.json of the project rule-engine-editor */
+  /** Process start of the DMN editor dialog, in process/RuleEditor.p.json of the project rule-engine-editor. */
   public static final String EDITOR_START = "editRule(String,Number)";
 
   public static final String TIMEOUT = "TIMEOUT";
@@ -68,8 +68,8 @@ public final class RuleManagement {
 
   private interface Errors {
     String NOT_LIVE = "Version %d of '%s' changes fields that the processes map, so it cannot go live: %s. Change the "
-        + ".dmn file of the project the same way, map the fields in its Business Rule Tasks and deploy it; then "
-        + "activate the version.";
+        + ".dmn file of the project the same way, add the new fields to the objects its processes pass to "
+        + "RuleEngine/Decide and deploy it; then activate the version.";
     String NO_MODEL = "There is no model '%s', neither stored nor in a project.";
     String NO_NAME_OR_DMN = "A model name and its DMN are required.";
     String WHICH_VERSION = "Which version of '%s' is meant?";
@@ -84,8 +84,8 @@ public final class RuleManagement {
   private RuleManagement() {}
 
   /**
-   * @return editorLink: the link of the DMN editor dialog, to which the parameters model and version (optional) are
-   *         added; null if the project rule-engine-editor is not deployed
+   * @return editorLink, the DMN editor link to append the parameters model and optional version to; null if the
+   *         project rule-engine-editor is not deployed
    */
   public static RuleManagementAnswer info() {
     var info = new LinkedHashMap<String, Object>();
@@ -94,11 +94,10 @@ public final class RuleManagement {
   }
 
   /**
-   * @return the stored models and the .dmn files of the projects of this application that are not stored yet, by
-   *         name. A model has name, stored, activeVersion, latestVersion, versionCount, decisions (names), and
-   *         project and file if a project has a .dmn file of that name. If the application brought a version
-   *         that is not live, see {@link #pending(List)}, also pendingVersion and pendingFrom (its author: the
-   *         application and its version).
+   * Returns the stored models and the not yet stored .dmn files of this application's projects, sorted by name.
+   * Each has name, stored, activeVersion, latestVersion, versionCount and decisions (names). It has project and
+   * file if a project has a .dmn file of that name. If the application brought a version that is not live (see
+   * {@link #pending(List)}), it also has pendingVersion and pendingFrom (the author: application and version).
    */
   public static RuleManagementAnswer models() {
     return answer(() -> {
@@ -121,7 +120,7 @@ public final class RuleManagement {
   }
 
   /**
-   * A new .dmn file of a project is stored as a draft while a version that a rule owner activated stays active.
+   * Returns the draft of a new project .dmn file, held back while a version a rule owner activated stays active.
    * @param versions newest first
    */
   static Optional<ModelVersion> pending(List<ModelVersion> versions) {
@@ -138,8 +137,8 @@ public final class RuleManagement {
   }
 
   /**
-   * @return the versions of a model, newest first: see {@link RuleManagementAnswers#version(ModelVersion)}, each with
-   *         fieldChanges: why it cannot go live, empty if it can
+   * Returns the versions of a model, newest first, as in {@link RuleManagementAnswers#version(ModelVersion)}. Each
+   * also has fieldChanges: why it cannot go live, empty if it can.
    */
   public static RuleManagementAnswer versions(String model) {
     return answer(() -> {
@@ -152,9 +151,10 @@ public final class RuleManagement {
   }
 
   /**
-   * @param version the version to open, or null for the active one (the newest, if none is active). A model that
-   *          is not stored yet is read from the .dmn file of its project. 0 counts as null: the parameter
-   *          mapping of a callable sub process turns a null Integer into 0, and versions start at 1.
+   * A model that is not stored yet is read from its project's .dmn file.
+   *
+   * @param version null for the active version, or the newest if none is active. 0 counts as null, because the
+   *          parameter mapping of a callable sub process turns a null Integer into 0, and versions start at 1.
    * @return model, version (null for a project file), dmn and project (for a project file)
    */
   public static RuleManagementAnswer content(String model, Integer version) {
@@ -171,7 +171,7 @@ public final class RuleManagement {
     });
   }
 
-  /** @return valid and messages: the findings of the DMN engine and the types that are not supported, as text */
+  /** @return valid, and messages with the DMN engine's findings and the unsupported types as text */
   public static RuleManagementAnswer validate(String dmn) {
     return answer(() -> {
       var result = RuleEngine.client().validate(dmn);
@@ -186,15 +186,15 @@ public final class RuleManagement {
   }
 
   /**
-   * Stores a changed model as a new version of a rule owner (source PORTAL). The DMN engine checks it first and
-   * refuses a model with errors (code INVALID_MODEL, the findings in the details). A model with an input or a result
-   * of a type that is not supported is refused too (code UNSUPPORTED_TYPE). Such a version, once active, is never
-   * replaced by a project deployment. A version that changes fields is stored as a draft, also if it should go live:
-   * its fieldChanges say why.
+   * Stores a changed model as a new rule owner version (source PORTAL). Once active, a project deployment never
+   * replaces it. The DMN engine checks the model first. A model with errors is refused with code INVALID_MODEL and
+   * the findings in the details. A model with an unsupported input or result type is refused with code
+   * UNSUPPORTED_TYPE. A version that changes fields is stored as a draft even if activate is true. Its fieldChanges
+   * say why.
    *
-   * @param activate true: go live now; false: keep it as a draft
-   * @return the version, see {@link RuleManagementAnswers#version(ModelVersion)}, with its fieldChanges. Its
-   *         <code>created</code> is false if exactly this content was stored already.
+   * @param activate true to go live now, false to keep a draft
+   * @return the version as in {@link RuleManagementAnswers#version(ModelVersion)}, with its fieldChanges. Its
+   *         <code>created</code> is false if this exact content was already stored.
    */
   public static RuleManagementAnswer save(String model, String dmn, String author, String description, Boolean activate) {
     return answer(() -> {
@@ -215,8 +215,8 @@ public final class RuleManagement {
   }
 
   /**
-   * Makes a version live at once. The version that was active is retired. A version that changes fields, or has a
-   * type that is not supported, is refused.
+   * Makes a version live now and retires the previously active one. Refuses a version that changes fields or has an
+   * unsupported type.
    */
   public static RuleManagementAnswer activate(String model, Integer version, String author) {
     return answer(() -> {
@@ -231,10 +231,7 @@ public final class RuleManagement {
     return answer(() -> RuleManagementAnswers.version(VersionStore.current().retire(model, required(model, version))));
   }
 
-  /**
-   * Activates the version that was active before the current one, unless it changes fields or has a type that is not
-   * supported.
-   */
+  /** Reactivates the previously active version, unless it changes fields or has an unsupported type. */
   public static RuleManagementAnswer rollback(String model, String author) {
     return answer(() -> {
       var store = VersionStore.current();
@@ -256,7 +253,7 @@ public final class RuleManagement {
     return active(versions).orElse(versions.get(0));
   }
 
-  /** A version stored before the types were checked may have one that is not supported. */
+  /** Checks the types too: a version stored before types were checked may have an unsupported one. */
   private static void refuseToGoLive(VersionStore store, ModelVersion version) {
     DmnModelInfo info = store.describe(version);
     UnsupportedTypes.refuse(version.model(), info);
@@ -269,14 +266,14 @@ public final class RuleManagement {
   }
 
   /**
-   * @return why the version cannot go live: the fields it changes against the .dmn file of the project. Empty if it
-   *         changes none, or if no project has a file of the model, so that no process maps it.
+   * Returns why the version cannot go live: the fields it changes against the project's .dmn file. Empty if there
+   * are none, or if no project has a file of the model, so no process maps it.
    */
   private static List<String> fieldChanges(DmnModelInfo project, DmnModelInfo version) {
     return project == null || version == null ? List.of() : FieldChanges.between(project, version);
   }
 
-  /** @return the fields of the .dmn file of the model in a project of the application; null if there is none */
+  /** Returns the fields of the model's .dmn file in a project of the application; null if there is none. */
   private static DmnModelInfo projectInfo(String model) {
     return projectFile(model).map(file -> ProjectDmnFiles.load(file).info()).orElse(null);
   }
@@ -285,7 +282,7 @@ public final class RuleManagement {
     return projectFiles().stream().filter(file -> file.model().equals(model)).findFirst();
   }
 
-  /** @return the link of the process start of the DMN editor dialog, relative to the server; null if not found */
+  /** Returns the server-relative link to the DMN editor's process start; null if not found. */
   static String editorLink() {
     try {
       return Ivy.wf().findProcessStartsBySignature(EDITOR_START).stream()
@@ -298,7 +295,7 @@ public final class RuleManagement {
     }
   }
 
-  /** The .dmn files of the projects of this application. A model of a project hides one of a later project. */
+  /** Returns the .dmn files of this application's projects. For a model in several projects, the first one wins. */
   private static List<DmnFile> projectFiles() {
     try {
       var files = new ArrayList<DmnFile>();

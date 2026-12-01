@@ -7,14 +7,14 @@
   <name>Axon Ivy Rules Engine</name>
 
   <modules>
-    <!-- Ivy connector: Business Rule Task, versions, the DMN engine of Apache KIE as Maven dependency, DMN generator -->
+    <!-- Ivy connector: callable RuleEngine/Decide, model versions, Apache KIE DMN engine as a Maven dependency -->
     <module>rule-engine</module>
-    <!-- the DMN editor dialog: a project of its own, the KIE editor is big -->
+    <!-- DMN editor dialog, in its own project because the KIE editor is big -->
     <module>rule-engine-editor</module>
     <module>rule-engine-demo</module>
     <module>rule-engine-test</module>
     <module>rule-engine-product</module>
-    <!-- Axon Ivy Portal, built from source alongside the rules projects -->
+    <!-- Axon Ivy Portal, built from source with the rules projects -->
     <module>portal-components</module>
     <module>portal</module>
   </modules>

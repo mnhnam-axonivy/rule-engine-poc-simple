@@ -18,7 +18,6 @@ import com.axonivy.utils.rule.engine.demo.DiscountTable;
 import com.axonivy.utils.rule.engine.demo.Invoice;
 import com.axonivy.utils.rule.engine.demo.InvoiceSamples;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
-import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.test.TestData;
@@ -36,15 +35,14 @@ import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.environment.AppFixture;
 
 /**
- * End to end with the real DMN engine, the Kogito JIT executor: Ivy process, Business Rule Task and the versions in the
- * file area of the application. The discount of the demo invoice is decided by dmn/invoice-discount.dmn of
- * rule-engine-demo.
+ * End-to-end tests of the Ivy process, RuleEngine/Decide and the versions in the application's file area, with the real
+ * DMN engine (the Kogito JIT executor). The demo invoice is priced by dmn/invoice-discount.dmn of rule-engine-demo.
  */
 @IvyProcessTest
 class RuleEngineJitTest {
 
   private static final String DEMO = DiscountTable.MODEL;
-  /** The discount of the rule "Silver customer" in dmn/invoice-discount.dmn, however the editor formatted it. */
+  /** The discount of the rule "Silver customer" in dmn/invoice-discount.dmn, whatever the editor's whitespace. */
   private static final Pattern SILVER =
       Pattern.compile("(?<=<outputEntry id=\"_discount_rule_6_out_1\">\\s{0,40}<text>)2(?=</text>)");
 
@@ -68,7 +66,7 @@ class RuleEngineJitTest {
     assertThat(invoice.getDiscountAmount()).isEqualByComparingTo("184.00");
     assertThat(invoice.getTotal()).isEqualByComparingTo("9016.00");
 
-    Integer decided = TestBusinessRuleTask.decidedBy(execution, DEMO);
+    Integer decided = TestDecide.decidedBy(execution, DEMO);
     assertThat(decided).as("the version that decided is stored on the case").isNotNull().isPositive();
     var version = RuleEngine.versions(DEMO).stream().filter(ModelVersion::isActive).findFirst().orElseThrow();
     assertThat(version.version()).isEqualTo(decided);
@@ -88,13 +86,13 @@ class RuleEngineJitTest {
   }
 
   /**
-   * In the Portal a rule owner adds an input the .dmn file of the project does not have. No process maps it: the
-   * version is stored as a draft, does not go live, and the same data is decided as before.
+   * A rule owner adds an input in the Portal that the project's .dmn file does not have. No process maps it, so the
+   * version stays a draft and the same data is decided as before.
    */
   @Test
   @SuppressWarnings("unchecked")
   void inputAddedInThePortal_staysADraft(BpmClient client) throws IOException {
-    TestData before = TestBusinessRuleTask.run(client, "demoDiscount", TestBusinessRuleTask.sampleData());
+    TestData before = TestDecide.run(client, "discount#discount", TestDecide.sampleData());
     assertThat(before.getErrorMessage()).isNull();
     assertThat(before.getDiscount().intValue()).as("Silver, 1500: every large purchase").isEqualTo(10);
 
@@ -106,38 +104,18 @@ class RuleEngineJitTest {
     assertThat(version).containsEntry("status", "DRAFT").containsEntry("source", "PORTAL");
     assertThat((List<String>) version.get("fieldChanges")).contains("the decision 'discount' has the new input 'segment'");
 
-    TestData after = TestBusinessRuleTask.run(client, "demoDiscount", TestBusinessRuleTask.sampleData());
+    TestData after = TestDecide.run(client, "discount#discount", TestDecide.sampleData());
     assertThat(after.getDiscount().intValue()).as("decided by the version of the project").isEqualTo(10);
   }
 
-  /**
-   * A file of New DMN Rule of vscode-designer, with a text, a number, a truth value and several outputs: the DMN
-   * engine finds no error and evaluates its placeholder rule. Its test there checks that the generator still writes it.
-   */
-  @Test
-  @SuppressWarnings("unchecked")
-  void generatedDmn_isValidAndRunsInTheDmnEngine() throws IOException {
-    String dmn = Files.readString(Project.current().directory().getParent()
-        .resolve("vscode-designer/extension/src/project-explorer/dmn-rule/fixtures/generated-rule.dmn"));
-    assertThat(RuleEngine.client().validate(dmn).messages()).extracting(Message::severity).doesNotContain(Message.ERROR);
-
-    ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "generated-rule",
-        RegisterVersionRequest.builder().content(dmn).source(VersionSource.API).build());
-    var input = Map.<String, Object>of("customerTier", "Gold", "amount", 1500, "vip", true);
-    var result = (Map<String, Object>) RuleEngine.evaluate("generated-rule", "generated_rule", input).results()
-        .get("generated_rule");
-    assertThat(result).as("the placeholder rule").containsEntry("discount", 0).containsEntry("reason", "")
-        .containsEntry("approved", false);
-  }
-
-  /** The story of the demo: a rule owner changes a cell, the same invoice is priced otherwise, and back. */
+  /** The demo story: a rule owner changes a cell, the invoice price changes, and a rollback restores it. */
   @Test
   void versionActivatedFromThePortal_isLiveAtOnce_andSurvivesRedeployment(BpmClient client) {
     var initialExecution = TestInvoicePricing.execute(client, InvoiceSamples.standard());
     assertThat(silverDiscount(initialExecution.subResult().param("invoice", Invoice.class))).isEqualTo(2);
-    int projectVersion = TestBusinessRuleTask.decidedBy(initialExecution, DEMO);
+    int projectVersion = TestDecide.decidedBy(initialExecution, DEMO);
 
-    // a rule owner raises the discount of Silver customers
+    // a rule owner raises the Silver discount
     String current = VersionStore.current().content(DEMO, projectVersion);
     String changed = SILVER.matcher(current).replaceFirst("3");
     assertThat(changed).isNotEqualTo(current);
@@ -154,17 +132,17 @@ class RuleEngineJitTest {
     Invoice afterActivation = activationExecution.subResult().param("invoice", Invoice.class);
     assertThat(silverDiscount(afterActivation)).as("live without restart or deployment").isEqualTo(3);
     assertThat(afterActivation.getTotal()).isEqualByComparingTo("8924.00");
-    assertThat(TestBusinessRuleTask.decidedBy(activationExecution, DEMO)).isEqualTo(draft.version());
+    assertThat(TestDecide.decidedBy(activationExecution, DEMO)).isEqualTo(draft.version());
     assertThat(DiscountTable.of(draft.version()).rules().get(5).getOutputs()).as("the table the page shows")
         .containsExactly("3", "\"Silver customer\"");
 
-    // the project is deployed again: its file is stored, but the version of the Portal stays active
+    // redeploy: the project's file is stored, but the Portal version stays active
     ModelDeployer.reset();
     var deployed = RuleEngine.deploy(Project.current());
     assertThat(deployed).extracting(ModelVersion::model).contains(DEMO, "discount");
     assertThat(silverDiscount(client)).as("redeployment does not overwrite the version of the Portal").isEqualTo(3);
 
-    // rollback: the previous version is active again
+    // rollback reactivates the previous version
     ModelVersion rolledBack = RuleEngine.rollback(DEMO, "rule.approver");
     assertThat(rolledBack.version()).isEqualTo(projectVersion);
     assertThat(silverDiscount(client)).isEqualTo(2);
@@ -206,7 +184,7 @@ class RuleEngineJitTest {
         });
   }
 
-  /** @return percent, reason and total of the sample invoice with this tier and this many laptops */
+  /** @return percent, reason and total of the sample invoice with this tier and number of laptops */
   private static String discount(BpmClient client, String tier, int laptops) {
     Invoice sample = InvoiceSamples.standard();
     sample.setCustomerTier(tier);

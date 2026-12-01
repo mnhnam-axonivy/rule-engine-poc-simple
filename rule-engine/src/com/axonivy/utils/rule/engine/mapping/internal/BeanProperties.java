@@ -13,15 +13,16 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Reads the properties of a data class with plain reflection: fields with a public getter, in declaration order.
+ * Reads and writes data class properties with plain reflection. A property is a field with a public getter, in
+ * declaration order, and its public setter.
  */
 public final class BeanProperties {
 
   /**
-   * @param name property name, e.g. <code>purchaseAmount</code>
    * @param type declared type including generics, e.g. <code>List&lt;String&gt;</code>
+   * @param setter null if the property cannot be written
    */
-  public record Property(String name, Type type, Method getter) {
+  public record Property(String name, Type type, Method getter, Method setter) {
 
     public Object read(Object bean) {
       try {
@@ -30,16 +31,30 @@ public final class BeanProperties {
         throw new IllegalStateException(Errors.UNREADABLE.formatted(name, bean.getClass().getName()), ex);
       }
     }
+
+    /** @throws IllegalStateException if the property has no setter or the setter fails */
+    public void write(Object bean, Object value) {
+      if (setter == null) {
+        throw new IllegalStateException(Errors.READ_ONLY.formatted(name, bean.getClass().getName()));
+      }
+      try {
+        setter.invoke(bean, value);
+      } catch (ReflectiveOperationException ex) {
+        throw new IllegalStateException(Errors.UNWRITABLE.formatted(name, bean.getClass().getName()), ex);
+      }
+    }
   }
 
   private interface Errors {
     String UNREADABLE = "Cannot read '%s' of %s";
+    String UNWRITABLE = "Cannot write '%s' of %s";
+    String READ_ONLY = "'%s' of %s has no setter";
   }
 
   private static final List<String> FRAMEWORK_PACKAGES = List.of("java.", "javax.", "jakarta.", "ch.ivyteam.");
   private static final List<String> GETTER_PREFIXES = List.of("get", "is");
 
-  /** The properties of a class, found once: reflection on every field of a path for every evaluation is costly. */
+  /** Cached per class, because reflecting on every field for each evaluation is costly. */
   private static final ClassValue<Map<String, Property>> PROPERTIES = new ClassValue<>() {
     @Override
     protected Map<String, Property> computeValue(Class<?> type) {
@@ -49,7 +64,7 @@ public final class BeanProperties {
 
   private BeanProperties() {}
 
-  /** @return the properties of the class, in the order of its fields; the list cannot be changed */
+  /** Returns the properties in field order, as an unmodifiable list. */
   public static List<Property> of(Class<?> beanClass) {
     return List.copyOf(PROPERTIES.get(beanClass).values());
   }
@@ -62,7 +77,7 @@ public final class BeanProperties {
     return PROPERTIES.get(beanClass);
   }
 
-  /** The properties of the declared fields first, in the order a developer expects; then those of getters only. */
+  /** Field properties come first, in the order a developer expects, then getter-only properties. */
   private static LinkedHashMap<String, Property> scan(Class<?> beanClass) {
     var properties = new LinkedHashMap<String, Property>();
     addFieldProperties(beanClass, properties);
@@ -75,7 +90,7 @@ public final class BeanProperties {
       for (Field field : type.getDeclaredFields()) {
         if (!Modifier.isStatic(field.getModifiers()) && !field.isSynthetic()) {
           getter(beanClass, field.getName())
-              .ifPresent(getter -> properties.putIfAbsent(field.getName(), property(field.getName(), getter)));
+              .ifPresent(getter -> properties.putIfAbsent(field.getName(), property(beanClass, field.getName(), getter)));
         }
       }
     }
@@ -83,12 +98,22 @@ public final class BeanProperties {
 
   private static void addGetterOnlyProperties(Class<?> beanClass, Map<String, Property> properties) {
     for (Method method : beanClass.getMethods()) {
-      propertyName(method).ifPresent(name -> properties.putIfAbsent(name, property(name, method)));
+      propertyName(method).ifPresent(name -> properties.putIfAbsent(name, property(beanClass, name, method)));
     }
   }
 
-  private static Property property(String name, Method getter) {
-    return new Property(name, getter.getGenericReturnType(), getter);
+  private static Property property(Class<?> beanClass, String name, Method getter) {
+    return new Property(name, getter.getGenericReturnType(), getter, setter(beanClass, name, getter.getReturnType()));
+  }
+
+  /** Returns the public setter that takes the getter's type; null if there is none. */
+  private static Method setter(Class<?> beanClass, String name, Class<?> type) {
+    try {
+      Method method = beanClass.getMethod("set" + capitalize(name), type);
+      return Modifier.isStatic(method.getModifiers()) ? null : method;
+    } catch (NoSuchMethodException ex) {
+      return null;
+    }
   }
 
   private static List<Class<?>> hierarchy(Class<?> beanClass) {
@@ -99,7 +124,7 @@ public final class BeanProperties {
     return hierarchy;
   }
 
-  /** @return whether the class belongs to the JDK, Jakarta or Axon Ivy: it is no data class of a project */
+  /** Returns true if the class belongs to the JDK, Jakarta or Axon Ivy, so it is not a project data class. */
   public static boolean isFrameworkClass(Class<?> type) {
     String name = type.getName();
     return FRAMEWORK_PACKAGES.stream().anyMatch(name::startsWith);

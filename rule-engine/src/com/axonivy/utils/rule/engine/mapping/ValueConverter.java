@@ -5,9 +5,8 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 
 /**
- * Converts between process data and the JSON values of the DMN engine. The values are a text, a number and a truth
- * value: see {@link DmnType} for the types of process data that are mapped. A value of another type is refused, in
- * both directions.
+ * Converts between process data and the DMN engine's JSON values: text, number and boolean. {@link DmnType} lists the
+ * mapped process data types. Other types are refused in both directions.
  */
 public final class ValueConverter {
 
@@ -20,9 +19,9 @@ public final class ValueConverter {
   private ValueConverter() {}
 
   /**
-   * @param value a value of the process data
-   * @return the value as JSON gives it to the DMN engine: a String, a Number, a Boolean or null
-   * @throws IllegalArgumentException if the value has a type that is not supported
+   * @param value a field value of the input object
+   * @return the JSON value for the DMN engine: a String, Number, Boolean or null
+   * @throws IllegalArgumentException if the value's type is not supported
    */
   public static Object toJson(Object value) {
     if (value == null || DmnType.ofValue(value).isPresent()) {
@@ -32,10 +31,10 @@ public final class ValueConverter {
   }
 
   /**
-   * @param json a value of a decision result
-   * @param target the type of the process data field that takes the value
-   * @return the value in the target type; null for no value
-   * @throws IllegalArgumentException if the type of the field is not supported, or the value does not fit it
+   * @param json a decision result value
+   * @param target the type of the field that receives the value
+   * @return the value converted to the target type; null if json is null
+   * @throws IllegalArgumentException if the field type is not supported, or the value does not fit it
    */
   public static Object fromJson(Object json, Type target) {
     DmnType type = DmnType.ofJava(target)
@@ -83,7 +82,7 @@ public final class ValueConverter {
     return wholeOrDecimal(number);
   }
 
-  /** For java.lang.Number, the type of an Ivy 'Number' field: whole numbers stay whole. */
+  /** For an Ivy 'Number' field, whose type is java.lang.Number. Whole numbers stay whole. */
   private static Number wholeOrDecimal(BigDecimal number) {
     if (number.stripTrailingZeros().scale() > 0) {
       return number.doubleValue();

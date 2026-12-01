@@ -5,11 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import com.axonivy.utils.rule.engine.mapping.DmnType;
-import com.axonivy.utils.rule.engine.mapping.FieldLocator;
+import com.axonivy.utils.rule.engine.mapping.ObjectMapping;
 import com.axonivy.utils.rule.engine.mapping.ValueConverter;
 import com.axonivy.utils.rule.engine.mapping.internal.BeanProperties;
 import com.axonivy.utils.rule.engine.test.Customer;
@@ -20,7 +21,7 @@ import ch.ivyteam.ivy.environment.IvyTest;
 import ch.ivyteam.ivy.scripting.objects.Date;
 
 /**
- * Mapping between Ivy data classes and DMN: the types, their values, the fields a mapping names, and fields by name.
+ * Mapping between Ivy data classes and DMN: types, values, and fields found by name.
  */
 @IvyTest
 class TestMapping {
@@ -31,7 +32,7 @@ class TestMapping {
         .containsExactly("name", "segment", "age", "vip", "birthday", "lastContact", "tags", "address");
   }
 
-  /** The type mapping of this version: a text, a number and a truth value. */
+  /** This version supports only texts, numbers and truth values. */
   @Test
   void typesOfProcessData_andTheirDmnTypes() throws Exception {
     assertThat(DmnType.ofJava(String.class)).contains(DmnType.STRING);
@@ -43,7 +44,6 @@ class TestMapping {
         .allMatch(type -> DmnType.ofJava(type).isEmpty());
 
     assertThat(DmnType.ofDmn("number")).contains(DmnType.NUMBER);
-    assertThat(DmnType.NUMBER.ivyType()).as("what the mask requires of process data").isEqualTo(Number.class);
     assertThat(List.of("date", "structure", "list of number", "Any")).allMatch(type -> DmnType.ofDmn(type).isEmpty());
     assertThat(DmnType.ofDmn(null)).as("no type is not supported either").isEmpty();
   }
@@ -91,37 +91,21 @@ class TestMapping {
         .hasMessageContaining("the field has the type Date").hasMessageContaining("Supported are String, Boolean and Number");
   }
 
-  /** For a Business Rule Task that maps nothing yet: it finds its fields by name, as before. */
+  /** Names match exactly, or ignoring case, blanks and separators. */
   @Test
-  void fieldsAreFoundByName() {
-    assertThat(FieldLocator.findByName(TestData.class, "in", "amount"))
-        .get().extracting(FieldLocator.Field::expression).isEqualTo("in.amount");
-    assertThat(FieldLocator.findByName(TestData.class, "in", "segment"))
-        .get().extracting(FieldLocator.Field::expression).isEqualTo("in.customer.segment");
-    assertThat(FieldLocator.findByName(TestData.class, "in", "city"))
-        .as("a field of a nested data class, two levels down")
-        .get().extracting(FieldLocator.Field::expression).isEqualTo("in.customer.address.city");
-    assertThat(FieldLocator.findByName(TestData.class, "in", "Next Step"))
-        .as("names of hand-written DMN models may differ in case and blanks")
-        .get().extracting(FieldLocator.Field::expression).isEqualTo("in.nextStep");
-    assertThat(FieldLocator.findByName(TestData.class, "in", "creditScore")).isEmpty();
-  }
-
-  @Test
-  void fieldsAreTypedByTheirPath() {
-    assertThat(FieldLocator.typeOf(TestData.class, "in.customer.age")).contains(Integer.class);
-    assertThat(FieldLocator.typeOf(TestData.class, "in.customer.address.city")).as("two levels down")
-        .contains(String.class);
-    assertThat(FieldLocator.typeOf(TestData.class, "in.customer.unknown")).isEmpty();
-  }
-
-  @Test
-  void fieldsAreReadWithoutCreatingNestedObjects() {
+  void fieldsOfAnObject_areFoundByName() {
     var data = new TestData();
-    assertThat(FieldLocator.read(data, "in.customer.address.city")).contains(java.util.Optional.empty());
-    assertThat(data.getCustomer()).as("reading must not change the process data").isNull();
     data.setAmount(5);
-    assertThat(FieldLocator.read(data, "in.amount")).contains(java.util.Optional.of(5));
-    assertThat(FieldLocator.read(data, "in.unknown")).as("not a field").isEmpty();
+    data.setNextStep("Route to CFO");
+    assertThat(ObjectMapping.read(data, List.of("amount", "Next Step"), Map.of("amount", "number", "Next Step", "string")))
+        .containsEntry("amount", 5).containsEntry("Next Step", "Route to CFO");
+    assertThatThrownBy(() -> ObjectMapping.read(data, List.of("city"), Map.of("city", "string")))
+        .as("only the fields of the object itself, not those of an object in it")
+        .hasMessageContaining("TestData has no field for the input(s) [city]");
+
+    var target = new TestData();
+    assertThat(ObjectMapping.write(target, Map.of("Next Step", "Done", "rating", "A"), decision -> List.of()))
+        .as("a result without a field is not written").containsExactly("nextStep");
+    assertThat(target.getNextStep()).isEqualTo("Done");
   }
 }

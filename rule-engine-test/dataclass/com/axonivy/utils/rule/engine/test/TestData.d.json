@@ -4,6 +4,10 @@
   "namespace": "com.axonivy.utils.rule.engine.test",
   "fields": [
     {
+      "name": "decision",
+      "comment": "Passed to RuleEngine/Decide as model#decision, or as the model for all its decisions."
+    },
+    {
       "name": "customer",
       "type": "com.axonivy.utils.rule.engine.test.Customer"
     },
@@ -17,6 +21,10 @@
     },
     {
       "name": "type"
+    },
+    {
+      "name": "country",
+      "comment": "An input of dmn/discount.dmn."
     },
     {
       "name": "quantity",

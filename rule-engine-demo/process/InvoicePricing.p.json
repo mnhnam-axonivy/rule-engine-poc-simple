@@ -65,19 +65,25 @@
       ]
     }, {
       "id" : "f4",
-      "type" : "ProgramInterface",
+      "type" : "SubProcessCall",
       "name" : [
-        "Business Rule Task",
+        "Decide the discount",
         "invoice-discount"
       ],
       "config" : {
-        "javaClass" : "com.axonivy.utils.rule.engine.BusinessRuleTask",
-        "userConfig" : {
-          "decision" : "invoice-discount#discount",
-          "decision[invoice-discount#discount].input.customerTier" : "in.invoice.customerTier",
-          "decision[invoice-discount#discount].input.orderAmount" : "in.invoice.orderAmount",
-          "decision[invoice-discount#discount].output.discountPercent" : "in.invoice.discountPercent",
-          "decision[invoice-discount#discount].output.discountReason" : "in.invoice.discountReason"
+        "processCall" : "RuleEngine/Decide:decide(String,Object,Class)",
+        "call" : {
+          "map" : {
+            "param.decision" : "\"invoice-discount#discount\"",
+            "param.input" : "in.invoice",
+            "param.resultType" : "null"
+          }
+        },
+        "output" : {
+          "map" : {
+            "out" : "in",
+            "out.invoice" : "result.result as com.axonivy.utils.rule.engine.demo.Invoice"
+          }
         }
       },
       "visual" : {
@@ -146,13 +152,14 @@
       "id" : "f30",
       "type" : "ProcessAnnotation",
       "name" : [
-        "The Business Rule Task maps in.invoice.customerTier and in.invoice.orderAmount",
-        "to the inputs of the decision discount, and its results",
-        "discountPercent and discountReason to the fields of in.invoice."
+        "The Call Sub calls RuleEngine/Decide with invoice-discount#discount and",
+        "in.invoice. The inputs customerTier and orderAmount are read from the fields",
+        "of the same name. With no result type, the results discountPercent and",
+        "discountReason are written back to in.invoice."
       ],
       "visual" : {
         "at" : { "x" : 400, "y" : 248 },
-        "size" : { "width" : 480, "height" : 60 }
+        "size" : { "width" : 512, "height" : 76 }
       }
     } ]
 }
