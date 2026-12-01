@@ -60,6 +60,10 @@ docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless
 The container needs no volume: the versions are files of the Ivy application, see
 [Where the versions are](#where-the-versions-are).
 
+Or open the repository in its Dev Container (VS Code: **Dev Containers: Reopen in Container**, or a GitHub
+Codespace): it starts the DMN engine next to a workspace with Java 25, Maven, an Axon Ivy Engine and the Designer. The
+workspace shares the network of the DMN engine, so `RuleEngine.Url` stays `http://localhost:8090`.
+
 Import `rule-engine`, `rule-engine-demo` and `rule-engine-editor` into the Designer and start
 `InvoicePricingDemo/start.ivp`: an invoice with five lines and its discount, decided by the rules. Change the customer
 tier or a quantity and click **Apply rules**. Change the rules in the Portal or in the editor dialog of

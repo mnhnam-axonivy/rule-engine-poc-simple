@@ -1,0 +1,50 @@
+{
+  "name": "Axon Ivy Rules Engine",
+  "dockerComposeFile": [
+    "compose.yml"
+  ],
+  "service": "workspace",
+  "workspaceFolder": "/workspaces/rule-engine-poc-simple",
+  "runServices": [
+    "workspace",
+    "dmn-engine"
+  ],
+  "forwardPorts": [
+    8080,
+    8090
+  ],
+  "portsAttributes": {
+    "8080": {
+      "label": "Axon Ivy Engine"
+    },
+    "8090": {
+      "label": "DMN engine"
+    }
+  },
+  "onCreateCommand": "bash .devcontainer/on-create.sh",
+  "features": {
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "25",
+      "installMaven": "true",
+      "jdkDistro": "tem"
+    },
+    "ghcr.io/axonivy/devcontainer-features/engine:1": {
+      "downloadUrl": "https://dev.axonivy.com/permalink/nightly-14/axonivy-engine-slim.zip",
+      "engineHome": "/usr/lib/axonivy-engine"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "axonivy.vscode-designer-14",
+        "vscjava.vscode-java-pack",
+        "redhat.vscode-yaml"
+      ],
+      "settings": {
+        "axonivy.engine.releaseTrain": "/usr/lib/axonivy-engine",
+        "java.jdt.ls.java.home": "/usr/local/sdkman/candidates/java/current/",
+        "java.server.launchMode": "Standard"
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+services:
+  workspace:
+    image: mcr.microsoft.com/devcontainers/base:trixie
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces/rule-engine-poc-simple:cached
+    # shares the network of the DMN engine, so the default of RuleEngine.Url, http://localhost:8090, reaches it
+    network_mode: service:dmn-engine
+
+  dmn-engine:
+    image: apache/incubator-kie-kogito-jit-runner:10.2.0
+    # the launch script of the image fixes the port to 8080, which the Axon Ivy Engine needs
+    command: ["java", "-Dquarkus.http.host=0.0.0.0", "-Dquarkus.http.port=8090", "-jar", "/home/kogito/bin/quarkus-app/quarkus-run.jar"]
