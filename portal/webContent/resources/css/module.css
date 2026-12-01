@@ -5654,3 +5654,107 @@ body.edit-mode {
 .ui-focused:focus, .action-column-icon-button:focus {
   outline: 0.2rem solid var(--ivy-primary-lightest-color) !important;
 }
+
+/* =================== RULE MANAGEMENT (Admin Settings) ======================
+   The tab of the Axon Ivy Rules Engine: its rules, their versions and the DMN editor of Apache KIE.
+   Only shown when a rule engine project is in the security context. */
+/* the tab view is a flex item of its card: with the editor, whose bar is narrow, it would shrink to its content */
+.admin-setting-card > .admin-setting-tab:has(.rule-management) {
+  width: 100%;
+}
+
+.rule-management-intro {
+  max-width: 60rem;
+  color: var(--portal-detail-label-color, var(--text-color));
+}
+
+.rule-runtime-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  font-size: var(--small-font-size, 0.875rem);
+}
+
+.rule-runtime-state::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--ivy-primary-color-grey-medium);
+}
+
+.rule-runtime-state.ok::before {
+  background: var(--ivy-tertinary-color-green-dark);
+}
+
+.rule-runtime-state.bad {
+  color: var(--ivy-tertinary-color-red-dark);
+}
+
+.rule-runtime-state.bad::before {
+  background: var(--ivy-tertinary-color-red-medium);
+}
+
+.rule-table .rule-file,
+.rule-muted {
+  color: var(--ivy-primary-color-grey-medium);
+  font-size: var(--small-font-size, 0.875rem);
+}
+
+.rule-table .rule-file .ti {
+  margin-right: 0.25rem;
+}
+
+.rule-table .rule-actions-column,
+.rule-versions-table .rule-actions-column {
+  width: 7rem;
+  white-space: nowrap;
+}
+
+.rule-table .rule-count-column {
+  width: 7rem;
+}
+
+.rule-badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 1rem;
+  font-size: var(--small-font-size, 0.875rem);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--ivy-primary-color-grey-pale);
+  color: var(--ivy-primary-color-grey-dark);
+}
+
+.rule-badge-active {
+  background: var(--ivy-tertinary-color-green-light);
+  color: hsl(164, 59%, 22%);
+}
+
+.rule-badge-new,
+.rule-badge-draft,
+.rule-badge-approved {
+  background: var(--ivy-tertinary-color-orange-light);
+  color: hsl(27, 80%, 32%);
+}
+
+.rule-badge-retired {
+  color: var(--ivy-primary-color-grey-medium);
+}
+
+/* the DMN editor dialog of the rule engine project; it takes the height of the tab */
+.rule-editor-frame {
+  height: calc(100vh - 13rem);
+  min-height: 36rem;
+}
+
+.rule-versions-table .rule-description-column {
+  min-width: 12rem;
+}
+
+/* authors of project versions are Maven coordinates: long words */
+.rule-versions-table td {
+  overflow-wrap: anywhere;
+}

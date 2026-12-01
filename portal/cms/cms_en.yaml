@@ -764,6 +764,57 @@ ch.ivy.addon.portalkit.ui.jsf:
       TitlePage: Role Management
       UserAssignment: User assignment
       UserSelectionLabel: Search user to add to this role
+    RuleManagement:
+      Activate: "Activate"
+      ActivatePending: "Activate version {0}"
+      ActivateRefused: "Cannot go live: it changes fields that the processes map"
+      Activated: "Activated"
+      ActiveVersion: "Active version"
+      Author: "Author"
+      ChangeDescription: "What changed"
+      Created: "Created"
+      Decisions: "Decisions"
+      Description: "Business rules of the Axon Ivy Rules Engine, as DMN decision tables. Every save is a new version, stored by this application. A version saved here is never replaced by a deployment."
+      Edit: "Edit"
+      FieldChanges: "Cannot go live, it changes fields that the processes map. A developer first changes the .dmn file of the project the same way, adds the new fields to the objects its processes pass to RuleEngine/Decide, and deploys it."
+      FileOfProject: "{0} of project {1}"
+      KeepActive: "Keep version {0}"
+      KeepActiveHint: "Retire version {0} of the application. The active version stays live."
+      Messages:
+        Activated: "Version {1} of {0} is active."
+        EditorNotFound: "The DMN editor was not found. Deploy the project rule-engine-editor in this application."
+        MoreFindings: "… and {0} more findings."
+        NotConfigured: "The DMN engine is not configured. Set the variable RuleEngine.Url."
+        PendingRetired: "Version {1} of {0} is retired. Version {2} stays active."
+        RolledBack: "{0} is rolled back to version {1}."
+        Unreachable: "The DMN engine at {0} does not answer. Rules can be neither checked nor saved."
+      NoActiveVersion: "None active"
+      NoRules: "No rules found. A rule is a .dmn file of a project, or a stored model."
+      NotStored: "Not stored yet"
+      OpenVersion: "Open in the editor"
+      Pending: "The application provides a new version {0} ({1}). It is not active yet: do you want to activate it?"
+      Refresh: "Refresh"
+      RollBack: "Roll back"
+      RollBackHint: "Activate the version that was active before the current one"
+      Rule: "Rule"
+      RuntimeConnected: "DMN engine: {0}"
+      ShowVersions: "Show versions"
+      Source:
+        API: "API"
+        PORTAL: "Portal"
+        PROJECT: "Project"
+      SourceHeader: "Source"
+      Status:
+        ACTIVE: "Active"
+        APPROVED: "Approved"
+        DRAFT: "Draft"
+        RETIRED: "Retired"
+      StatusHeader: "Status"
+      TitlePage: "Rule Management"
+      Version: "Version"
+      VersionLabel: "Version {0}"
+      Versions: "Versions"
+      VersionsOf: "Versions of {0}"
     SecurityMemberDisplayName:
       filterByUsername: Filter by user name
       filterToSee: Filter to see more

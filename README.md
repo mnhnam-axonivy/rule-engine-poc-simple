@@ -30,7 +30,7 @@ DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 | [rule-engine](rule-engine) | Ivy connector: the callable `RuleEngine/Decide`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine container, mapping and the Java API `RuleEngine`. |
 | [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and against the real container. |
-| [portal](portal), [portal-components](portal-components) | Axon Ivy Portal 14.0.1.2, built from source. Build it with `mvn install -f portal-components` and `mvn verify -f portal`. |
+| [portal](portal), [portal-components](portal-components) | Axon Ivy Portal 14.0.1.2 with the tab **Rule Management** in its Admin Settings. Not part of the Maven build of the rule engine, see [Rule Management in the Portal](#rule-management-in-the-portal). |
 
 ## Run it
 
@@ -195,10 +195,16 @@ Validating the demo model takes 22 ms (p50).
 
 ## Rule Management in the Portal
 
+The Portal has no dependency on the rule engine. It finds it the way it finds Smart Workflow: by the signature of
+a callable sub process in the security context (`SubProcessCallStartEvent.find` with `SearchScope.SECURITY_CONTEXT`).
+If it is there, the Admin Settings show the tab **Rule Management**; otherwise nothing changes.
+
 | Side | Where | What |
 | --- | --- | --- |
 | Rule engine | `rule-engine/process/Portal/RuleManagement.p.json`, `com.axonivy.utils.rule.engine.portal.RuleManagement` | The bridge. One start per call, every start answers `result` and `error`, made of JDK types only (String, Integer, Boolean, List, Map), so the Portal needs no class of the rule engine. |
 | Rule engine editor | project `rule-engine-editor`: dialog `com.axonivy.utils.rule.engine.editor.RuleEditor`, `RuleEditorController`, process `RuleEditor/editRule.ivp` | The DMN editor for one rule: check it, save it as a draft or live. Any process calls the dialog, `start(String model, Integer version)`; the Portal opens the process start in an iframe and hears from the dialog (`postMessage`) when it closes. Its case and task carry the custom field `HIDE`, so the Portal lists neither. |
+| Portal | `com.axonivy.portal.rule.RuleEngineBridge` | Detection (`isAvailable()`) and the calls, through `IvyAdapterService`. |
+| Portal | `com.axonivy.portal.bean.RuleManagementBean`, component `com.axonivy.portal.component.RuleManagement`, `rule-management.js` | The tab: the rules, their versions, and the editor dialog of the rule engine in an iframe. Texts under `/ch.ivy.addon.portalkit.ui.jsf/components/RuleManagement` in all five languages. |
 
 The contract, tested by `TestRuleManagement` in `rule-engine-test`:
 
@@ -214,6 +220,8 @@ The contract, tested by `TestRuleManagement` in `rule-engine-test`:
 `error` is null on success, else a map with `code` (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
 INVALID_MODEL, UNSUPPORTED_TYPE or INVALID_STATE, or FAILED), `message` and `details`. Listing versions needs no DMN
 engine; checking and saving in the editor dialog does.
+
+Build the Portal with `mvn install -f portal-components` and `mvn verify -f portal`.
 
 ## Decisions taken in this implementation
 
