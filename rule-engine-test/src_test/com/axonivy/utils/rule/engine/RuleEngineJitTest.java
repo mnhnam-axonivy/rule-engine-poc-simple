@@ -36,8 +36,8 @@ import ch.ivyteam.ivy.environment.AppFixture;
 
 /**
  * End to end with the real DMN engine, the Kogito JIT executor: Ivy process, the callable RuleEngine/Decide and the
- * versions in the file area of the application. The discount of the demo invoice is decided by dmn/invoice-discount.dmn of
- * rule-engine-demo.
+ * versions in the file area of the application. The discount of the demo invoice is decided by
+ * dmn/invoice-discount.dmn of rule-engine-demo.
  */
 @IvyProcessTest
 class RuleEngineJitTest {

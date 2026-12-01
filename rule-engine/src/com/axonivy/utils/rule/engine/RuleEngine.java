@@ -26,9 +26,9 @@ import ch.ivyteam.ivy.application.project.Project;
 /**
  * Java API of the Axon Ivy Rules Engine: evaluate decisions and manage the versions of DMN models.
  * <p>Processes evaluate a decision with the callable <code>RuleEngine/Decide</code>, which calls
- * {@link #decide(String, Object, Class)}. The rest is the API for a Rules UI. The versions are stored in the file area of the application, see
- * {@link VersionStore}. Decisions are evaluated by the DMN engine of the Kogito JIT executor, in this JVM, see
- * {@link RuleEngineClient}. A change is live as soon as the call returns.</p>
+ * {@link #decide(String, Object, Class)}. The rest is the API for a Rules UI. The versions are stored in the file area
+ * of the application, see {@link VersionStore}. Decisions are evaluated by the DMN engine of the Kogito JIT executor,
+ * in this JVM, see {@link RuleEngineClient}. A change is live as soon as the call returns.</p>
  *
  * <pre><code>
  * // a business user changed a rule in the editor of the Portal
