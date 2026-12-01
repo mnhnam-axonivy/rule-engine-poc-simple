@@ -36,9 +36,8 @@ DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 The DMN engine is the image `apache/incubator-kie-kogito-jit-runner` of Apache KIE, the same release as the DMN
 editor of the connector:
 
-```bash
-docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless-stopped \
-       apache/incubator-kie-kogito-jit-runner:10.2.0
+```
+docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless-stopped apache/incubator-kie-kogito-jit-runner:10.2.0
 ```
 
 | Part | What it does |
