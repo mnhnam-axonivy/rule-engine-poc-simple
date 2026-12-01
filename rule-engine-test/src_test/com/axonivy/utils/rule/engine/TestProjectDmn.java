@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.FieldChanges;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
+import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
 import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
@@ -131,6 +132,34 @@ class TestProjectDmn {
     String sum = oneColumn.replace("hitPolicy=\"COLLECT\"", "hitPolicy=\"COLLECT\" aggregation=\"SUM\"");
     assertThat(DmnModelInfo.parse(sum).decision("offers").orElseThrow().outputs()).as("the sum is one value")
         .containsExactly(new DmnModelInfo.Output("offers", "number"));
+  }
+
+  /**
+   * Inputs and results may be texts, numbers and truth values. A type the file defines counts as its underlying type.
+   * A missing type, or the type Any, is not supported.
+   */
+  @Test
+  void typesThatAreNotSupported_ofAModel() {
+    DmnModelInfo approval = ProjectDmnFiles.load(ProjectDmnFiles.find(Project.current(), "invoice-approval").orElseThrow()).info();
+    var riskLevel = approval.decision("riskLevel").orElseThrow();
+
+    assertThat(UnsupportedTypes.of(approval)).containsExactly(
+        "the input 'invoiceDate' has the type date",
+        "the output 'dueDate' of the decision 'dueDate' has the type date");
+    assertThat(UnsupportedTypes.of(approval, riskLevel.requiredInputs(), List.of(riskLevel)))
+        .as("supplierRating is a tSupplierRating, which is a string").isEmpty();
+    String typed = TestStore.dmn("typed", "discount:number", "amount:number", "tier", "vip:boolean");
+    assertThat(UnsupportedTypes.of(DmnModelInfo.parse(typed))).isEmpty();
+    assertThat(UnsupportedTypes.of(DmnModelInfo.parse(typed.replace(" typeRef=\"number\"", "")))).containsExactly(
+        "the input 'amount' has no type", "the output 'discount' of the decision 'discount' has no type");
+    assertThat(UnsupportedTypes.of(DmnModelInfo.parse(typed.replace("typeRef=\"string\"", "typeRef=\"Any\""))))
+        .containsExactly("the input 'tier' has the type Any");
+    String list = TestStore.withHitPolicy(TestStore.dmn("offers", "offers", List.of("product", "score"), "amount"), "COLLECT");
+    assertThat(UnsupportedTypes.of(DmnModelInfo.parse(list)))
+        .containsExactly("the output 'offers' of the decision 'offers' has the type list of structure");
+    assertThat(UnsupportedTypes.summary("The model 'offers'", UnsupportedTypes.of(DmnModelInfo.parse(list))))
+        .startsWith("The model 'offers' uses types that are not supported: the output")
+        .endsWith("Supported are string, number and boolean.");
   }
 
   /** Fields are what processes map: the decisions, the inputs they need, the results they give, and their types. */

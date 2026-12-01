@@ -3,9 +3,34 @@ package com.axonivy.utils.rule.engine.test.mock;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.axonivy.utils.rule.engine.version.ModelDeployer;
+import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
+import com.axonivy.utils.rule.engine.version.entity.RegisterVersionRequest;
+import com.axonivy.utils.rule.engine.version.entity.VersionSource;
+
 public final class TestStore {
 
   private TestStore() {}
+
+  public static void clear() {
+    var store = VersionStore.current();
+    store.models().forEach(store::delete);
+    ModelDeployer.reset();
+  }
+
+  public static ModelVersion store(String model, String decision, String... inputs) {
+    return store(model, dmn(model, decision, inputs), VersionSource.API, null);
+  }
+
+  public static ModelVersion store(String model, String dmn, VersionSource source, Boolean activate) {
+    return VersionStore.current().register(model, RegisterVersionRequest.builder()
+        .content(dmn)
+        .author("test")
+        .source(source)
+        .activate(activate)
+        .build());
+  }
 
   /**
    * @param columns the output columns of its table, as <code>name</code> or <code>name:type</code>, see {@link #dmn}

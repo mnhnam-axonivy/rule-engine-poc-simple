@@ -52,6 +52,9 @@ docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless
 | See why it does not start | `docker logs axonivy-rule-engine` |
 | Use a new image | `docker rm -f axonivy-rule-engine`, then `docker run` as above. Nothing is lost: the container keeps nothing. |
 
+The container needs no volume: the versions are files of the Ivy application, see
+[Where the versions are](#where-the-versions-are).
+
 ## Build and test
 
 Java 25 and Maven. The Ivy modules are built with the project-build-plugin, which runs the tests in an Ivy engine.
@@ -72,6 +75,7 @@ Everything is under `com.axonivy.utils.rule.engine`.
 | --- | --- |
 | (root) | `RuleEngine`, the Java API; `RuleEngineConfig` |
 | `engine` | The DMN engine container: `RuleEngineClient` over REST, its result (`DmnResult`), findings and exceptions; in `internal` the JSON of the JIT runner and the parts of the REST client |
+| `version` | `VersionStore` and `ModelDeployer`: the versions in the file area and their life cycle |
 | `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
 | `mapping` | DMN values and the fields of objects: types (`DmnType`), conversion (`ValueConverter`), the fields found by name (`ObjectMapping`) |
 | `utils` | `JsonUtils`, `IvyVar` |
@@ -93,11 +97,39 @@ The connector calls the DMN engine in Java, with JAX-RS on the REST client of Ax
 - Tests replace the DMN engine by `MockDmnEngine`, a REST service of the test project with the endpoints of the JIT
   runner.
 
+## Where the versions are
+
+The versions of the models are files of the Ivy application, in its file area, where IvyScript `File` writes too:
+`[Data.Directory]/<security system>/apps/<application>/files/application/rule-engine/` of the engine, e.g. under
+`/ivy/data` in the Docker image of the engine. `VersionStore` keeps them, one folder per model:
+
+```
+rule-engine/discount/versions.json   status, source, author, dates and previous version of each version
+rule-engine/discount/1.dmn           the DMN file of version 1, never changed once written
+rule-engine/discount/2.dmn
+```
+
+- The store enforces the life cycle: draft, approved, active, retired; at most one active version; an effective date;
+  a rollback to the version that was active before. A version activated from the Portal is never replaced by a
+  project deployment.
+- `versions.json` is replaced in one step, so a reader sees the old or the new file. Changes are serialized within
+  the engine. A version whose effective date has come is activated by the first read after it.
+- The DMN engine checks a DMN file (`/jitdmn/validate`) before it is stored. A file with an input or a result that is
+  no text, number or truth value is not stored either (`UNSUPPORTED_TYPE`): see `mapping.DmnType` and
+  `dmn.UnsupportedTypes`.
+- Every evaluation sends the DMN file of the version to the DMN engine; there is nothing to load or keep in step.
+- In the Designer, the file area of the Developer application is under the `work` folder of its engine, which the
+  Designer clears when it redeploys the application: versions saved in the Portal are lost there. The files of the
+  projects are stored again with their next evaluation.
+
 ## Decisions taken in this implementation
 
 - **One Ivy connector, the DMN engine of Apache KIE.** `rule-engine` holds everything of ours: the versions, the
   client, the mapping and the editor. The container is the JIT runner of Apache KIE as it is published; there is
   no image to build and no code of ours in it.
+- **Versions are files of the Ivy application**, in its file area, not in the system database as MARP-4895
+  describes. An Ivy cluster needs the data directory on shared storage, as for any application files; two nodes that
+  change the same model at the same moment are not coordinated.
 - **A `.dmn` file is written with the DMN editor**, e.g. the Apache KIE DMN editor for VS Code, and put into the
   folder `dmn` of the project. `RuleEngine/Decide` evaluates decisions of existing files.
 - **Mapping by name**: an input reads the field with its name of the input object, a result fills the field with
