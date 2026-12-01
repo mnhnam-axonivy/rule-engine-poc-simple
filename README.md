@@ -75,6 +75,7 @@ Everything is under `com.axonivy.utils.rule.engine`.
 | --- | --- |
 | (root) | `RuleEngine`, the Java API; `RuleEngineConfig` |
 | `engine` | The DMN engine container: `RuleEngineClient` over REST, its result (`DmnResult`), findings and exceptions; in `internal` the JSON of the JIT runner and the parts of the REST client |
+| `evaluation` | `Evaluator`: evaluates a stored version |
 | `version` | `VersionStore` and `ModelDeployer`: the versions in the file area and their life cycle |
 | `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
 | `mapping` | DMN values and the fields of objects: types (`DmnType`), conversion (`ValueConverter`), the fields found by name (`ObjectMapping`) |
@@ -91,6 +92,8 @@ The connector calls the DMN engine in Java, with JAX-RS on the REST client of Ax
   answers (`engine.internal.ExceptionMapper`); a model the engine cannot read is `INVALID_MODEL`.
 - `engine.internal.JitDmn` holds the JSON of the JIT runner; `engine.DmnResult` is what the connector reads from it:
   every decision with its result, status and findings.
+- `evaluation.Evaluator` evaluates a stored version: it sends the DMN file of the version, keeps the decision that was
+  asked for and answers `EvaluateResponse`, or `DECISION_NOT_FOUND` and `EVALUATION_FAILED`.
 - `engine.internal.RuntimeUrlFeature`, registered on `ruleEngine`: sends each call to the base URL of the client
   (the variable `RuleEngine.Url`) and keeps the path of the call. `RequestLogFilter` logs the calls when
   `RuleEngine.LogRequests` is on.
@@ -122,11 +125,40 @@ rule-engine/discount/2.dmn
   Designer clears when it redeploys the application: versions saved in the Portal are lost there. The files of the
   projects are stored again with their next evaluation.
 
+## Spike result: evaluation without code generation (MARP-4893)
+
+Evaluating models that change at runtime works without code generation and without a service of our own.
+
+- The JIT runner of Apache KIE (`jitexecutor` of `incubator-kie-kogito-apps`) compiles the DMN file of each request
+  in memory with the DMN engine of Drools, the same engine Kogito uses, and evaluates it. No KieContainer, no
+  restart, no data in the container.
+- Kogito's Quarkus extension is not used: it compiles models at build time, which is the opposite of what we need.
+- Versions: Apache KIE 10.2.0. It reads DMN 1.1 to 1.6; the KIE editor saves DMN 1.6.
+- Inputs are checked against the allowed values of their type: `"Platinum"` for a type that allows `"Gold"` and
+  `"Silver"` fails the evaluation. A value of the wrong base type, e.g. a text for a number, is not refused: the
+  expressions that use it give null.
+
+## Performance baseline (MARP-4893)
+
+The JIT runner compiles the model of every request, so the time grows with the size of the model. Measured during
+the spike, against the JIT runner in a container on the same host (12 core Windows 11 machine), through its REST API,
+with one client. In the Ivy Engine the call has no HTTP round trip; the compilation is the same.
+
+| Model | Size | First call | mean | p50 | p95 |
+| --- | --- | --- | --- | --- | --- |
+| `invoice-discount.dmn` of the demo, 7 rules | 7.5 KB | 143 ms | 14.5 ms | 13.8 ms | 21.6 ms |
+| Decision table with 1,000 rules, 2 inputs, hit policy FIRST | 232 KB | 417 ms | 228 ms | 233 ms | 288 ms |
+
+Validating the demo model takes 22 ms (p50).
+
 ## Decisions taken in this implementation
 
 - **One Ivy connector, the DMN engine of Apache KIE.** `rule-engine` holds everything of ours: the versions, the
   client, the mapping and the editor. The container is the JIT runner of Apache KIE as it is published; there is
   no image to build and no code of ours in it.
+- **Every evaluation carries the DMN file.** The container keeps nothing, so a restart, several containers or a new
+  image change nothing. The price is the compilation of the model with each evaluation, see
+  [Performance baseline](#performance-baseline-marp-4893).
 - **Versions are files of the Ivy application**, in its file area, not in the system database as MARP-4895
   describes. An Ivy cluster needs the data directory on shared storage, as for any application files; two nodes that
   change the same model at the same moment are not coordinated.
