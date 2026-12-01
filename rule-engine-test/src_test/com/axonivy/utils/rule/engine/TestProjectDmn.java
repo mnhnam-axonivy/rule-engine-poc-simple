@@ -3,13 +3,9 @@ package com.axonivy.utils.rule.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,69 +16,16 @@ import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
 import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
-import com.axonivy.utils.rule.engine.program.internal.Conf;
-import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.IvyTest;
-import ch.ivyteam.ivy.process.program.ui.ProgramUiBuilder;
-import ch.ivyteam.ivy.process.program.ui.ProgramWidget;
-import ch.ivyteam.ivy.process.program.ui.select.SelectItem;
 
 /**
- * The .dmn files of a project: what they offer and how the inscription mask lists and maps them.
+ * The .dmn files of a project: what they offer, and what a version changes in them.
  */
 @IvyTest
 class TestProjectDmn {
-
-  /** Records what the element builds as inscription mask. */
-  static class RecordingUi {
-
-    final List<String> groups = new ArrayList<>();
-    final List<String> fields = new ArrayList<>();
-    final List<String> labels = new ArrayList<>();
-    final Map<String, String> fieldLabels = new LinkedHashMap<>();
-    final Map<String, String> fieldHelps = new LinkedHashMap<>();
-    final Map<String, Class<?>> fieldTypes = new LinkedHashMap<>();
-    final Map<String, List<SelectItem>> selects = new LinkedHashMap<>();
-
-    ProgramUiBuilder ui() {
-      return (ProgramUiBuilder) Proxy.newProxyInstance(getClass().getClassLoader(),
-          new Class<?>[] {ProgramUiBuilder.class}, (proxy, method, args) -> {
-            String key = String.valueOf(args[0]);
-            switch (method.getName()) {
-              case "group" -> groups.add(key);
-              case "label" -> labels.add(key);
-              default -> fields.add(key);
-            }
-            return builder(method.getReturnType(), key);
-          });
-    }
-
-    @SuppressWarnings("unchecked")
-    private Object builder(Class<?> type, String key) {
-      return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {type}, (proxy, method, args) -> {
-        if (method.getName().equals("create")) {
-          return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ProgramWidget.class},
-              (widget, call, params) -> null);
-        }
-        if (method.getName().equals("items") && args != null) {
-          selects.put(key, (List<SelectItem>) args[0]);
-        }
-        if (method.getName().equals("label") && args != null) {
-          fieldLabels.put(key, (String) args[0]);
-        }
-        if (method.getName().equals("help") && args != null) {
-          fieldHelps.put(key, (String) args[0]);
-        }
-        if (method.getName().equals("requireType") && args != null) {
-          fieldTypes.put(key, (Class<?>) args[0]);
-        }
-        return method.getReturnType().isInstance(proxy) ? proxy : null;
-      });
-    }
-  }
 
   @BeforeEach
   public void refresh() {
@@ -252,53 +195,7 @@ class TestProjectDmn {
         .containsExactly("the decision 'discount' is gone", "the decision 'other' is new");
     String unneeded = "<inputData id=\"_input_region\" name=\"region\"><variable id=\"_input_var_region\" name=\"region\"/></inputData>";
     assertThat(FieldChanges.between(project, DmnModelInfo.parse(file.replace("  <decision ", "  " + unneeded + "\n  <decision "))))
-        .as("a Business Rule Task with all decisions of the model maps every input of the model")
+        .as("a call of all decisions of the model reads every input of the model")
         .containsExactly("the model has the new input 'region', which no decision needs");
-  }
-
-  @Test
-  void inscriptionMask_listsDmnFilesAndTheirDecisions() {
-    var ui = new RecordingUi();
-    new BusinessRuleTask().editor(ui.ui());
-
-    assertThat(ui.groups).as("the decision, the process data of its inputs and the fields of its results")
-        .containsExactly(RuleTaskEditor.DECISION_GROUP, RuleTaskEditor.INPUT_GROUP, RuleTaskEditor.OUTPUT_GROUP);
-    assertThat(ui.labels).as("a help on top of each group, instead of a remark in every row")
-        .containsExactly(RuleTaskEditor.DECISION_HELP, RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
-    assertThat(ui.fields.get(0)).isEqualTo(Conf.DECISION);
-    var decisions = ui.selects.get(Conf.DECISION);
-    assertThat(decisions).extracting(SelectItem::id).contains(
-        "discount#discount",
-        "invoice-approval#riskLevel", "invoice-approval#approval", "invoice-approval#dueDate",
-        "invoice-approval");
-    assertThat(decisions).extracting(SelectItem::label).as("files are created in the menu of the project")
-        .doesNotContain("New DMN...");
-    var discount = decisions.stream().filter(item -> item.id().equals("discount#discount")).findFirst().orElseThrow();
-    assertThat(discount.label()).isEqualTo("discount › discount");
-    assertThat(discount.description())
-        .as("the inputs and outputs of the decision, with their types")
-        .contains("in: purchaseAmount (number), type (string), country (string) · out: discount (number)")
-        .doesNotContain(RuleTaskEditor.NOT_SUPPORTED);
-    assertThat(decisions).filteredOn(item -> item.description().contains(RuleTaskEditor.NOT_SUPPORTED))
-        .as("a choice with a date says that it is not supported").extracting(SelectItem::id)
-        .contains("invoice-approval#dueDate", "invoice-approval").doesNotContain("invoice-approval#riskLevel");
-  }
-
-  /** The same fields for every decision, as the agent of Smart Workflow has them: the released Designer shows them. */
-  @Test
-  void inscriptionMask_mapsObjects_asSmartWorkflowDoes() {
-    var ui = new RecordingUi();
-    new BusinessRuleTask().editor(ui.ui());
-
-    assertThat(ui.fields).as("no field per input or result of a decision")
-        .containsExactly(Conf.DECISION, Conf.INPUT, Conf.RESULT_TYPE, Conf.RESULT_MAPPING);
-    assertThat(ui.fieldLabels)
-        .containsEntry(Conf.INPUT, "Read inputs from:")
-        .containsEntry(Conf.RESULT_TYPE, "Expect result of type:")
-        .containsEntry(Conf.RESULT_MAPPING, "Map result to:");
-    assertThat(ui.fieldTypes).as("an object, a class and an object, which the Designer checks")
-        .containsEntry(Conf.INPUT, Object.class)
-        .containsEntry(Conf.RESULT_TYPE, Class.class)
-        .containsEntry(Conf.RESULT_MAPPING, Object.class);
   }
 }

@@ -1,12 +1,13 @@
 # Axon Ivy Rules Engine
 
 Replacement of the built-in Drools engine of Axon Ivy: DMN rules are evaluated by the DMN engine of Apache KIE, in a
-container next to the Ivy Engine, and are used in processes through the program element **Business Rule Task**.
+container next to the Ivy Engine, and are used in processes through the callable **`RuleEngine/Decide`**.
 
-The simple variant of [rule-engine-poc](https://github.com/mnhnam-axonivy/rule-engine-poc): no VS Code extension and
-no changed process editor. The Business Rule Task maps objects, as the agent of Smart Workflow does, so its mask works
-in the released Designer; the callable `RuleEngine/Decide` does the same for a Call Sub element. See
-[Mapping objects](#mapping-objects). The DMN engine is the JIT runner of Apache KIE in a container, called over REST.
+The simple variant of [rule-engine-poc](https://github.com/mnhnam-axonivy/rule-engine-poc): no VS Code extension, no
+changed process editor and no program element. A process calls `RuleEngine/Decide` with a Call Sub element, as the
+Portal calls the agent of Smart Workflow: the decision, the object its inputs are read from, and the type of the
+object that takes the results. It works in the released Designer. See [Calling a decision](#calling-a-decision). The
+DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 
 User documentation: [rule-engine-product/README.md](rule-engine-product/README.md).
 
@@ -15,11 +16,11 @@ User documentation: [rule-engine-product/README.md](rule-engine-product/README.m
  ┌───────────────────────────────┐              ┌──────────────────────────────────────┐
  │ Ivy project                   │              │ Apache KIE JIT runner                │
  │   dmn/*.dmn                   │  validate    │   POST /jitdmn/validate              │
- │   process with                │ ───────────► │   POST /jitdmn/dmnresult             │
- │   Business Rule Task          │  evaluate    │ DMN engine (Drools DMN, interpreted) │
+ │   process with a Call Sub     │ ───────────► │   POST /jitdmn/dmnresult             │
+ │   of RuleEngine/Decide        │  evaluate    │ DMN engine (Drools DMN, interpreted) │
  │ rule-engine connector         │ ◄─────────── │ Every call carries the DMN file,     │
  │   versions: files of the app  │   JSON       │ nothing is kept                      │
- │   client, mapping             │              │                                      │
+ │   client, mapping of objects  │              │                                      │
  │   DMN editor (KIE, bundled)   │              │                                      │
  └───────────────────────────────┘              └──────────────────────────────────────┘
 ```
@@ -28,7 +29,7 @@ User documentation: [rule-engine-product/README.md](rule-engine-product/README.m
 
 | Module | Content |
 | --- | --- |
-| [rule-engine](rule-engine) | Ivy connector: program element `BusinessRuleTask`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine container, mapping, Java API `RuleEngine` and the callable `RuleEngine/Decide`. |
+| [rule-engine](rule-engine) | Ivy connector: the callable `RuleEngine/Decide`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine container, mapping and the Java API `RuleEngine`. |
 | [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
 | [rule-engine-demo](rule-engine-demo) | The demo: an invoice with five lines whose discount is decided by one decision table, `dmn/invoice-discount.dmn`, from the customer tier and the order amount; a page to change the invoice and see the rule that decided. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and against the real container. |
@@ -90,32 +91,17 @@ Designer serves it too. To upgrade, put the file of the new release (`npm pack
 
 | Command | What runs |
 | --- | --- |
-| `mvn verify` | The tests of the connector (versions and their life cycle in the file area, Business Rule Task, evaluation of a version, Portal bridge, bundled editor) with a mocked DMN engine. No Docker. |
+| `mvn verify` | The tests of the connector (versions and their life cycle in the file area, the callable `RuleEngine/Decide`, evaluation of a version, Portal bridge, bundled editor) with a mocked DMN engine. No Docker. |
 | `mvn verify -Pcontainer.test -pl rule-engine-test -am` | `RuleEngineContainerTest`: the demo invoice and the test processes against the real DMN engine in a container (Testcontainers pulls the image), including a rule changed and an input added as in the Portal. If Testcontainers times out waiting for the container (seen with Rancher Desktop), set `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1`. |
 
 A Maven build rewrites the `target` folders of the projects that a running Designer uses: stop the engine of the
 Designer first, or it redeploys the application.
 
-## Mapping objects
+## Calling a decision
 
-The Business Rule Task maps objects, the way the agent of Smart Workflow maps its result: the mask is the same for
-every decision, and the inputs and results are found by their names in the fields of objects.
-
-| Group | Field | Example | What it does |
-| --- | --- | --- | --- |
-| 📋 Decision | DMN decision | `invoice-discount › discount` | The decision: `model › decision`, or `model › all decisions`. |
-| 📥 Input | Read inputs from | `in.invoice` | Each input of the decision reads the field of this object with its name. Empty: `in`. |
-| 📤 Output | Expect result of type | `com.acme.Discount.class` | A new object of this class gets each result in the field with its name. |
-| 📤 Output | Map result to | `in.discount`, or `in.invoice` | With a result type: the new object is assigned to it. Without: each result fills the field with its name of this object; empty, of the input object. |
-
-- A decision with several output columns gives one row: each column fills the field with its name. A decision with
-  one output fills the field named like the decision. A result without a field is not written.
-- Only the fields of the object itself count, not those of an object in it. A name that only differs in case, blanks
-  or separators finds the field too.
-- Keys of the element (`Conf`): `input`, `resultType` and `resultMapping`, those of Smart Workflow.
-
-**The callable `RuleEngine/Decide`** does the same for a process that calls it with a Call Sub element, as the
-callable `Portal/SmartWorkflowAgent` of Smart Workflow serves the Portal:
+A process calls the callable `RuleEngine/Decide` with a Call Sub element, as the Portal calls the callable
+`Portal/SmartWorkflowAgent` of Smart Workflow: the same parameters for every decision, and the inputs and results
+found by their names in the fields of objects.
 
 ```
 RuleEngine/Decide:decide(String decision, Object input, Class resultType) : Object result
@@ -126,9 +112,24 @@ param.resultType = com.acme.Discount.class      // null: the results go into the
 out.discount     = result.result as com.acme.Discount
 ```
 
-Its errors are the BPMN errors of the Business Rule Task, `rule:engine:*`, for an Error Boundary Event on the Call Sub
-element. In Java: `RuleEngine.decide(decision, input, resultType)`. The `.dmn` file is found in the projects that
-require the rule engine, so the callable stores a changed file as a new version as the element does.
+| Parameter | Example | What it does |
+| --- | --- | --- |
+| `decision` | `"invoice-discount#discount"` | The decision: `model#decision`, or the model for all of its decisions. The model is the name of the `.dmn` file. |
+| `input` | `in.invoice` | Each input of the decision reads the field of this object with its name. |
+| `resultType` | `com.acme.Discount.class` | A new object of this class gets each result in the field with its name. `null`: each result fills the field with its name of the input object. |
+| result `result` | `result.result as com.acme.Discount` | The object with the results: the new one, or the input object. |
+
+- A decision with several output columns gives one row: each column fills the field with its name. A decision with
+  one output fills the field named like the decision. A result without a field is not written.
+- Only the fields of the object itself count, not those of an object in it. A name that only differs in case, blanks
+  or separators finds the field too.
+- Errors are the BPMN errors `rule:engine:*` of `decision.RuleErrors`, for an Error Boundary Event on the Call Sub
+  element.
+- The callable runs in the rule engine, the `.dmn` file is in the project that calls it: the file is found in the
+  projects that require the rule engine, and stored as a new version when it is new or has changed.
+- The case remembers the version that decided, in the custom field `ruleVersion_<model>`
+  (`RuleEngine.VERSION_FIELD_PREFIX`).
+- In Java: `RuleEngine.decide(decision, input, resultType)`, which the callable calls.
 
 ## Packages of the connector
 
@@ -137,14 +138,14 @@ Everything is under `com.axonivy.utils.rule.engine`.
 
 | Package | Content |
 | --- | --- |
-| (root) | `BusinessRuleTask`, the program element; `RuleEngine`, the Java API; `RuleEngineConfig` |
-| `engine` | The DMN engine: `RuleEngineClient`, `DmnEngine`, its result, findings and exceptions |
+| (root) | `RuleEngine`, the Java API; `RuleEngineConfig` |
+| `engine` | The DMN engine container: `RuleEngineClient` over REST, its result (`DmnResult`), findings and exceptions; in `internal` the JSON of the JIT runner and the parts of the REST client |
 | `evaluation` | `Evaluator`: evaluates a stored version |
 | `version` | `VersionStore` and `ModelDeployer`: the versions in the file area and their life cycle |
 | `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
-| `mapping` | Process data and DMN values: types, conversion, fields found by name, the fields of objects (`ObjectMapping`) |
+| `decision` | `RuleErrors`, the BPMN errors of a decision; in `internal`, one decision evaluated with objects (`ObjectDecision`, `DecisionCall`) for `RuleEngine.decide` |
+| `mapping` | DMN values and the fields of objects: types (`DmnType`), conversion (`ValueConverter`), the fields found by name (`ObjectMapping`) |
 | `portal` | `RuleManagement`, the bridge to the Portal |
-| `program/internal` | The Business Rule Task: its mask, its configuration (`Conf`), one evaluation (`DecisionCall`), `RuleEngine.decide` (`ObjectDecision`), the mapping of processes of rule-engine-poc |
 | `utils` | `JsonUtils`, `IvyVar` |
 
 ## How the REST client is built
@@ -189,7 +190,7 @@ rule-engine/discount/2.dmn
 - Every evaluation sends the DMN file of the version to the DMN engine; there is nothing to load or keep in step.
 - In the Designer, the file area of the Developer application is under the `work` folder of its engine, which the
   Designer clears when it redeploys the application: versions saved in the Portal are lost there. The files of the
-  projects are stored again on their next start.
+  projects are stored again with their next evaluation.
 
 ## Spike result: evaluation without code generation (MARP-4893)
 
@@ -258,27 +259,30 @@ Build the Portal with `mvn install -f portal-components` and `mvn verify -f port
 - **Versions are files of the Ivy application**, in its file area, not in the system database as MARP-4895
   describes. An Ivy cluster needs the data directory on shared storage, as for any application files; two nodes that
   change the same model at the same moment are not coordinated.
-- **Dropdown**: the inscription API of 14.0.1 has no single-select and no button. The decision dropdown is the
-  multi-select widget, the first selected entry is used.
 - **A `.dmn` file is written with the DMN editor**, e.g. the Apache KIE DMN editor for VS Code, and put into the
-  folder `dmn` of the project. The Business Rule Task only selects decisions of existing files.
-- **Objects, mapped by name, as Smart Workflow maps them**: the inscription API builds the mask without the
-  configuration of the element, so it cannot show a field per input of the selected decision. The mask is the same for
-  every decision instead, see [Mapping objects](#mapping-objects), and works in the released Designer.
+  folder `dmn` of the project. `RuleEngine/Decide` evaluates decisions of existing files.
+- **A callable, not a program element**: a process calls `RuleEngine/Decide` with a Call Sub element, as the Portal
+  calls the agent of Smart Workflow. A program element would not do more in the released Designer: the inscription
+  API builds its mask without the configuration of the element, so it cannot show a field per input of the selected
+  decision. A Call Sub element needs nothing of ours in the Designer, and its mapping is the one every Ivy developer
+  knows. The price: the decision is a text, which nothing checks before the process runs.
 - **Mapping by name**: an input reads the field with its name of the input object, a result fills the field with
-  its name; a field of another type is a mapping error. An element with an empty Input and Output finds the fields by
-  name anywhere in the process data. An element of rule-engine-poc that maps each input and result is still evaluated
-  that way, though this mask does not show its mapping.
+  its name; a field of another type is a mapping error. A process whose fields have other names, or are spread over
+  several objects, hands over an object made for the decision, e.g. of a data class with the names of the inputs.
+- **Versions from the project with their first evaluation**: without a program element nothing of the rule engine
+  runs when a project starts. A `.dmn` file is stored as a version when one of its decisions is evaluated for the
+  first time, and again when it has changed (`RuleEngine.AutoDeploy`). Until then Rule Management lists it as a file
+  of its project; `RuleEngine.deploy(project)` stores all files of a project at once.
 - **Model names**: the name of a model is the file name of the `.dmn` file.
 - **Packed projects**: an engine keeps a deployed project as its `.iar`; `Project.directory()` is then that file.
-  `ProjectDmnFiles` reads the `.dmn` files from it as a zip (under `META-INF/ivy`), so the Business Rule Task and
-  the Portal find them on an engine as in the Designer. Writing a file (`RuleEngine.export`) needs the project
+  `ProjectDmnFiles` reads the `.dmn` files from it as a zip (under `META-INF/ivy`), so `RuleEngine/Decide` and the
+  Portal find them on an engine as in the Designer. Writing a file (`RuleEngine.export`) needs the project
   folder of the Designer.
 - **Rules change in the Portal, fields in the project**: a rule owner changes the rules of a model, its conditions
   and their results. A version that also changes its fields, the decisions with the inputs they need and the results
   they give, is stored as a draft and cannot go live from the Portal: the processes map the fields of the `.dmn` file
-  of the project. A developer changes that file the same way, maps the fields in the Business Rule Tasks and deploys;
-  then the version can be activated. Its row in the Portal says which fields it changes.
+  of the project. A developer changes that file the same way, adds the new fields to the objects the processes pass
+  to `RuleEngine/Decide` and deploys; then the version can be activated. Its row in the Portal says which fields it changes.
 - **The editor is a project of its own**: `rule-engine-editor` carries the KIE editor (11 MB), so a project that
   only evaluates rules does not. The browser never talks to the DMN engine, which has no authentication; the dialog
   checks and saves on the engine through the connector. Any process can use it, and the Portal shows it in an iframe

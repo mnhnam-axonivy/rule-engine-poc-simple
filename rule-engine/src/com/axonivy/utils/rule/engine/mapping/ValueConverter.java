@@ -20,7 +20,7 @@ public final class ValueConverter {
   private ValueConverter() {}
 
   /**
-   * @param value a value of the process data
+   * @param value the value of a field of the input object
    * @return the value as JSON gives it to the DMN engine: a String, a Number, a Boolean or null
    * @throws IllegalArgumentException if the value has a type that is not supported
    */
@@ -33,7 +33,7 @@ public final class ValueConverter {
 
   /**
    * @param json a value of a decision result
-   * @param target the type of the process data field that takes the value
+   * @param target the type of the field that takes the value
    * @return the value in the target type; null for no value
    * @throws IllegalArgumentException if the type of the field is not supported, or the value does not fit it
    */

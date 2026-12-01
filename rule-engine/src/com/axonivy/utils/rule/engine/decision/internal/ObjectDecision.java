@@ -1,5 +1,6 @@
-package com.axonivy.utils.rule.engine.program.internal;
+package com.axonivy.utils.rule.engine.decision.internal;
 
+import com.axonivy.utils.rule.engine.decision.RuleErrors;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.mapping.ObjectMapping;
 
@@ -7,8 +8,8 @@ import ch.ivyteam.ivy.bpm.error.BpmError;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * A decision evaluated with the fields of objects, without a Business Rule Task: <code>RuleEngine.decide</code> and the
- * callable <code>RuleEngine/Decide</code>, the way the callable of Smart Workflow serves the Portal.
+ * A decision evaluated with the fields of objects: <code>RuleEngine.decide</code> and the callable
+ * <code>RuleEngine/Decide</code>, the way the callable of Smart Workflow serves the Portal.
  */
 public final class ObjectDecision {
 
@@ -20,14 +21,13 @@ public final class ObjectDecision {
     String NOTHING_WRITTEN = "Rule engine: no result of %s was written: %s has no field named like one of them.";
   }
 
-  private static final String EVALUATOR = "RuleEngine.decide";
+  static final String EVALUATOR = "RuleEngine.decide";
 
   private ObjectDecision() {}
 
   /**
    * @see com.axonivy.utils.rule.engine.RuleEngine#decide(String, Object, Class)
-   * @throws BpmError rule:engine:mapping, rule:engine:dmn, rule:engine:timeout or rule:engine:unreachable, as the
-   *         Business Rule Task throws them
+   * @throws BpmError rule:engine:mapping, rule:engine:dmn, rule:engine:timeout or rule:engine:unreachable
    */
   public static Object decide(String decision, Object input, Class<?> resultType) {
     try {
@@ -47,7 +47,7 @@ public final class ObjectDecision {
   }
 
   private static Object decide(RuleSelection selection, Object input, Class<?> resultType) {
-    var call = DecisionCall.prepare(selection, EVALUATOR);
+    var call = DecisionCall.prepare(selection);
     if (resultType == null && input == null) {
       throw new IllegalArgumentException(Errors.NO_OBJECT);
     }

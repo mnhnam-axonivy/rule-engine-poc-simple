@@ -65,17 +65,25 @@
       ]
     }, {
       "id" : "f4",
-      "type" : "ProgramInterface",
+      "type" : "SubProcessCall",
       "name" : [
-        "Business Rule Task",
+        "Decide the discount",
         "invoice-discount"
       ],
       "config" : {
-        "javaClass" : "com.axonivy.utils.rule.engine.BusinessRuleTask",
-        "userConfig" : {
-          "decision" : "invoice-discount#discount",
-          "input" : "in.invoice",
-          "resultMapping" : "in.invoice"
+        "processCall" : "RuleEngine/Decide:decide(String,Object,Class)",
+        "call" : {
+          "map" : {
+            "param.decision" : "\"invoice-discount#discount\"",
+            "param.input" : "in.invoice",
+            "param.resultType" : "null"
+          }
+        },
+        "output" : {
+          "map" : {
+            "out" : "in",
+            "out.invoice" : "result.result as com.axonivy.utils.rule.engine.demo.Invoice"
+          }
         }
       },
       "visual" : {
@@ -144,13 +152,14 @@
       "id" : "f30",
       "type" : "ProcessAnnotation",
       "name" : [
-        "The Business Rule Task reads the inputs customerTier and orderAmount",
-        "from the fields of in.invoice with their names, and writes the results",
-        "discountPercent and discountReason into the fields of in.invoice."
+        "The Call Sub calls RuleEngine/Decide of the rule engine with the decision",
+        "invoice-discount#discount and in.invoice: it reads the inputs customerTier and",
+        "orderAmount from the fields of in.invoice with their names, and, without a",
+        "result type, writes the results discountPercent and discountReason into them."
       ],
       "visual" : {
         "at" : { "x" : 400, "y" : 248 },
-        "size" : { "width" : 480, "height" : 60 }
+        "size" : { "width" : 512, "height" : 76 }
       }
     } ]
 }

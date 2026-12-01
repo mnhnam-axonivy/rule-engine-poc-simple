@@ -6,13 +6,11 @@ by the DMN engine of Apache KIE, which runs in a container next to the Axon Ivy 
 
 The Axon Ivy Rules Engine is based on Kogito and Drools from the open source project Apache KIE.
 
-- **Business Rule Task**: a process element that evaluates a decision with your process data. Its mask reads the
-  inputs from the fields of an object and writes the results into the fields of an object, found by their names, the
-  way Smart Workflow maps the result of an agent.
+- **Call a decision from any process**: the callable `RuleEngine/Decide`, for a Call Sub element, evaluates a
+  decision with your objects. It reads the inputs from the fields of an object and writes the results into the fields
+  of an object, found by their names, the way Smart Workflow maps the result of an agent.
 - **Rules change without deployment**: a new version of a model is live with the next evaluation.
   Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
-- **Call it from any process**: the callable `RuleEngine/Decide` evaluates a decision with objects, for a Call Sub
-  element.
 - **The DMN engine as Apache KIE publishes it**: you never build an image, and the container keeps no data.
   Every evaluation carries the DMN file of the version.
 - **Edit rules in the browser**: the DMN editor of Apache KIE in a dialog, project `rule-engine-editor`, for the
@@ -27,7 +25,7 @@ and see which rule decided.
 | Part | What it shows |
 | --- | --- |
 | Dialog `InvoicePricingDialog` | The customer, the customer tier and five lines. **Apply rules** shows the order amount, the discount with its reason and the total, and the table of the version that decided, with the rule that matched marked. |
-| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task reads the inputs `customerTier` and `orderAmount` from the fields of `in.invoice`, and writes the results `discountPercent` and `discountReason` into them. A Script applies the discount. An error comes back in `errorCode` and `errorMessage`. |
+| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. A Call Sub element calls `RuleEngine/Decide` with `in.invoice` and no result type: the inputs `customerTier` and `orderAmount` are read from the fields of the invoice, the results `discountPercent` and `discountReason` are written into them. A Script applies the discount. An error comes back in `errorCode` and `errorMessage`. |
 | `dmn/invoice-discount.dmn` | One decision table, hit policy FIRST: seven rules from Platinum to Standard, for orders below and from 10,000. |
 
 Try this on the page:
@@ -78,33 +76,43 @@ Set the URL of the DMN engine in the variables of your application.
 TLS: terminate it at a reverse proxy in front of the DMN engine. Trust settings of the engine side belong to the
 REST client `ruleEngine` in `rest-clients.yaml`.
 
-### 3. Use the Business Rule Task
+### 3. Call a decision from a process
 
 1. Put your `.dmn` file in the folder `dmn` of your project, or write one, see
    [Write a DMN rule](#4-write-a-dmn-rule).
-2. Add the element **BusinessRuleTask** from *Extensions › Program Elements* to your process.
-3. Select the decision in the dropdown **DMN decision**. It lists every `.dmn` file of the project and its decisions.
-4. Say where its inputs come from and where its results go. The mask is the same for every decision, as the one
-   of the agent of Smart Workflow:
+2. Add a **Call Sub** element to your process and select the callable `RuleEngine/Decide`,
+   `decide(String,Object,Class)`, of the project `rule-engine`.
+3. Map its parameters and its result. They are the same for every decision, as those of the agent of Smart Workflow:
 
-| Group | Field | Example | Meaning |
-| --- | --- | --- | --- |
-| Decision | DMN decision | `invoice-discount › discount` | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
-| Input | Read inputs from | `in.invoice` | Each input reads the field of this object with its name. Empty: the process data, `in`. |
-| Output | Expect result of type | `com.acme.Discount.class` | A new object of this class gets each result in the field with its name. |
-| Output | Map result to | `in.discount`, or `in.invoice` | With a result type: the new object is assigned to it. Without: each result fills the field with its name of this object; empty, of the input object. |
+| Parameter | Example | Meaning |
+| --- | --- | --- |
+| `decision` (String) | `"invoice-discount#discount"` | The decision to evaluate: `model#decision`, or the model for all of its decisions. The model is the name of the `.dmn` file. |
+| `input` (Object) | `in.invoice` | Each input reads the field of this object with its name. |
+| `resultType` (Class) | `com.acme.Discount.class` | A new object of this class gets each result in the field with its name. `null`: the results go into the input object. |
+| result `result` (Object) | `out.discount = result.result as com.acme.Discount` | The object with the results: the new one, or the input object. |
+
+4. Put an Error Boundary Event with the error code `rule:engine` on the Call Sub element, see *Errors* below.
+
+The demo calls it like this, without a result type, so the results go into the invoice:
+
+```
+param.decision   = "invoice-discount#discount"
+param.input      = in.invoice
+param.resultType = null
+out.invoice      = result.result as com.axonivy.utils.rule.engine.demo.Invoice
+```
 
 A decision with several output columns fills a field per column, each named like its column; a decision with one
 output fills the field named like the decision. A result without a field is not written. Only the fields of the object
 itself count, not those of an object in it; a name that only differs in case, blanks or separators finds its field
-too.
+too. If your fields have other names, or are spread over several objects, hand over an object made for the decision,
+e.g. of a data class with the names of the inputs.
 
-Leave Input and Output empty, and each input reads, each result fills the field with its name anywhere in the process
-data, also in a nested data class.
+In Java, e.g. in a Script: `RuleEngine.decide(decision, input, resultType)`.
 
 **Types.** This version maps texts, numbers and truth values, in both directions:
 
-| DMN | Process data |
+| DMN | Field of the object |
 | --- | --- |
 | string | String |
 | number | Number, Integer, Long, Short, Byte, Double, Float, BigDecimal, BigInteger and their primitives |
@@ -116,27 +124,26 @@ or a result without a type, or with the type `Any`, is refused too.
 
 | Where | What is checked |
 | --- | --- |
-| The mask of the Business Rule Task | A decision with an input or a result of another type says *not supported* in the dropdown. |
-| A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type, a field of another type, and process data that is a text where the model declares a number raise `rule:engine:mapping`. |
+| A call of `RuleEngine/Decide` | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). A field of another type, and a field that is a text where the model declares a number, raise `rule:engine:mapping`. |
 | The Portal and the editor | **Check** reports the types that are not supported; such a model is not saved and not activated. |
 
 A table that gives every matching rule (hit policy COLLECT without an aggregation, RULE ORDER or OUTPUT ORDER)
 gives a list, so it is not supported either. The type mapping is in one class,
 `com.axonivy.utils.rule.engine.mapping.DmnType`: other types are added there.
 
-**Traceability.** The Business Rule Task always evaluates the active version of the model. The version that
+**Traceability.** `RuleEngine/Decide` always evaluates the active version of the model. The version that
 decided is stored on the case as custom field `ruleVersion_<model>`; read it in a script with
 `ivy.case.customFields().stringField("ruleVersion_invoice-discount").getOrNull()`.
 
-**Errors.** Catch them with an Error Boundary Event or an Error Start Event. The error code `rule:engine`
-catches all of them.
+**Errors.** Catch them with an Error Boundary Event on the Call Sub element, or with an Error Start Event. The error
+code `rule:engine` catches all of them.
 
 | BPMN error | Raised when |
 | --- | --- |
 | `rule:engine:unreachable` | The DMN engine cannot be reached. |
 | `rule:engine:timeout` | The DMN engine did not answer within `RuleEngine.TimeoutSeconds`. |
 | `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, a DMN file with a type that is not supported, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
-| `rule:engine:mapping` | No decision selected, the input object has no field for an input, a result does not fit its field, or a field has a type that is not supported. |
+| `rule:engine:mapping` | No decision given, the input object has no field for an input, a result does not fit its field, or a field has a type that is not supported. |
 
 ### 4. Write a DMN rule
 
@@ -147,22 +154,8 @@ catches all of them.
    type: `string`, `number` or `boolean`.
 3. Name the inputs and outputs like the fields of the objects they map, e.g. `customerTier` for
    `in.invoice.customerTier`.
-4. Write the rules, then select the decision in a Business Rule Task.
-
-### 5. Call a decision from a process
-
-The callable `RuleEngine/Decide` of the rule engine evaluates a decision with objects, for a Call Sub element, as the
-callable of Smart Workflow serves the Portal:
-
-| Parameter | Example | Meaning |
-| --- | --- | --- |
-| `decision` (String) | `"invoice-discount#discount"` | `model#decision`, or the model for all of its decisions. |
-| `input` (Object) | `in.invoice` | The object the inputs read their fields from. |
-| `resultType` (Class) | `com.acme.Discount.class` | The class of a new object for the results; null: the results go into the input object. |
-| result `result` (Object) | `out.discount = result.result as com.acme.Discount` | The new object, or the input object. |
-
-Its errors are those of the Business Rule Task: put an Error Boundary Event with `rule:engine` on the Call Sub
-element. In Java: `RuleEngine.decide(decision, input, resultType)`.
+4. Write the rules, then call the decision with `RuleEngine/Decide`, see
+   [Call a decision from a process](#3-call-a-decision-from-a-process).
 
 ## Edit rules in the browser
 
@@ -202,8 +195,8 @@ not there and the Portal works as before.
 A rule owner changes the rules of a model in the Portal: its conditions and their results. A version that also
 changes its fields, the decisions with the inputs they need and the results they give, is saved as a draft and cannot
 be activated: the processes map the fields of the `.dmn` file of the project. **Show versions** says on its row which
-fields it changes. A developer changes the file the same way, maps the fields in the Business Rule Tasks and deploys;
-then the version can be activated.
+fields it changes. A developer changes the file the same way, adds the new fields to the objects the processes pass
+to `RuleEngine/Decide` and deploys; then the version can be activated.
 
 The browser talks only to the Axon Ivy Engine: the editor is a dialog on the engine, and the engine makes every
 call to the DMN engine. So the DMN engine does not have to be reachable from the browsers of the users.
@@ -228,8 +221,9 @@ with the data of the engine. In a cluster, the data directory has to be on share
 
 **Source of truth.** The Ivy project provides the initial version, the application holds the live versions.
 
-- When a project starts and whenever a `.dmn` file has changed, the DMN engine checks the file and it is stored as a
-  version with the source *project*. Content that is already stored does not create another version.
+- When a decision of a `.dmn` file is evaluated for the first time, and whenever the file has changed, the DMN engine
+  checks the file and it is stored as a version with the source *project*. Content that is already stored does not
+  create another version. Until then Rule Management lists the file of the project.
 - A version from the project becomes active if no version is active yet, or if the active version also
   came from a project. So during development a saved file is live with the next evaluation.
 - A version that was activated from the Portal or through the API is never replaced by a deployment.

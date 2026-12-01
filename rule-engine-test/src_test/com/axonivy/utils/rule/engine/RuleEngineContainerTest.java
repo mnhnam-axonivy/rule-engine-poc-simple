@@ -40,9 +40,9 @@ import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.environment.AppFixture;
 
 /**
- * End to end against the real DMN engine in a container, the Apache KIE JIT runner: Ivy process, Business Rule Task,
- * the versions in the file area of the application and REST. The discount of the demo invoice is decided by
- * dmn/invoice-discount.dmn of rule-engine-demo. Run with <code>mvn verify -Pcontainer.test</code>.
+ * End to end against the real DMN engine in a container, the Apache KIE JIT runner: Ivy process, the callable
+ * RuleEngine/Decide, the versions in the file area of the application and REST. The discount of the demo invoice is
+ * decided by dmn/invoice-discount.dmn of rule-engine-demo. Run with <code>mvn verify -Pcontainer.test</code>.
  */
 @IvyProcessTest
 class RuleEngineContainerTest {
@@ -88,7 +88,7 @@ class RuleEngineContainerTest {
     assertThat(invoice.getDiscountAmount()).isEqualByComparingTo("184.00");
     assertThat(invoice.getTotal()).isEqualByComparingTo("9016.00");
 
-    Integer decided = TestBusinessRuleTask.decidedBy(execution, DEMO);
+    Integer decided = TestDecide.decidedBy(execution, DEMO);
     assertThat(decided).as("the version that decided is stored on the case").isNotNull().isPositive();
     var version = RuleEngine.versions(DEMO).stream().filter(ModelVersion::isActive).findFirst().orElseThrow();
     assertThat(version.version()).isEqualTo(decided);
@@ -114,7 +114,7 @@ class RuleEngineContainerTest {
   @Test
   @SuppressWarnings("unchecked")
   void inputAddedInThePortal_staysADraft(BpmClient client) throws IOException {
-    TestData before = TestBusinessRuleTask.run(client, "demoDiscount", TestBusinessRuleTask.sampleData());
+    TestData before = TestDecide.run(client, "discount#discount", TestDecide.sampleData());
     assertThat(before.getErrorMessage()).isNull();
     assertThat(before.getDiscount().intValue()).as("Silver, 1500: every large purchase").isEqualTo(10);
 
@@ -126,7 +126,7 @@ class RuleEngineContainerTest {
     assertThat(version).containsEntry("status", "DRAFT").containsEntry("source", "PORTAL");
     assertThat((List<String>) version.get("fieldChanges")).contains("the decision 'discount' has the new input 'segment'");
 
-    TestData after = TestBusinessRuleTask.run(client, "demoDiscount", TestBusinessRuleTask.sampleData());
+    TestData after = TestDecide.run(client, "discount#discount", TestDecide.sampleData());
     assertThat(after.getDiscount().intValue()).as("decided by the version of the project").isEqualTo(10);
   }
 
@@ -135,7 +135,7 @@ class RuleEngineContainerTest {
   void versionActivatedFromThePortal_isLiveAtOnce_andSurvivesRedeployment(BpmClient client) {
     var initialExecution = TestInvoicePricing.execute(client, InvoiceSamples.standard());
     assertThat(silverDiscount(initialExecution.subResult().param("invoice", Invoice.class))).isEqualTo(2);
-    int projectVersion = TestBusinessRuleTask.decidedBy(initialExecution, DEMO);
+    int projectVersion = TestDecide.decidedBy(initialExecution, DEMO);
 
     // a rule owner raises the discount of Silver customers
     String current = VersionStore.current().content(DEMO, projectVersion);
@@ -154,7 +154,7 @@ class RuleEngineContainerTest {
     Invoice afterActivation = activationExecution.subResult().param("invoice", Invoice.class);
     assertThat(silverDiscount(afterActivation)).as("live without restart or deployment").isEqualTo(3);
     assertThat(afterActivation.getTotal()).isEqualByComparingTo("8924.00");
-    assertThat(TestBusinessRuleTask.decidedBy(activationExecution, DEMO)).isEqualTo(draft.version());
+    assertThat(TestDecide.decidedBy(activationExecution, DEMO)).isEqualTo(draft.version());
     assertThat(DiscountTable.of(draft.version()).rules().get(5).getOutputs()).as("the table the page shows")
         .containsExactly("3", "\"Silver customer\"");
 

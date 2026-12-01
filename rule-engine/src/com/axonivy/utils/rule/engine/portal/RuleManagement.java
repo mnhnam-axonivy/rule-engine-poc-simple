@@ -57,7 +57,8 @@ import ch.ivyteam.ivy.environment.Ivy;
  * fields, the decisions with the inputs they need and the results they give, does not go live: the processes map the
  * fields of the .dmn file of the project, and need to be changed first. See {@link FieldChanges}.</p>
  *
- * <p>Model names are the names of the .dmn files, as in the Business Rule Task.</p>
+ * <p>Model names are the names of the .dmn files, as in the parameter <code>decision</code> of
+ * <code>RuleEngine/Decide</code>.</p>
  */
 public final class RuleManagement {
 
@@ -71,8 +72,8 @@ public final class RuleManagement {
 
   private interface Errors {
     String NOT_LIVE = "Version %d of '%s' changes fields that the processes map, so it cannot go live: %s. Change the "
-        + ".dmn file of the project the same way, map the fields in its Business Rule Tasks and deploy it; then "
-        + "activate the version.";
+        + ".dmn file of the project the same way, add the new fields to the objects its processes pass to "
+        + "RuleEngine/Decide and deploy it; then activate the version.";
     String NO_MODEL = "There is no model '%s', neither stored nor in a project.";
     String NO_NAME_OR_DMN = "A model name and its DMN are required.";
     String WHICH_VERSION = "Which version of '%s' is meant?";

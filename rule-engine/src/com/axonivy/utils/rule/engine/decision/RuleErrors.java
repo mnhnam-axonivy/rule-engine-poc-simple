@@ -1,4 +1,4 @@
-package com.axonivy.utils.rule.engine.program.internal;
+package com.axonivy.utils.rule.engine.decision;
 
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
@@ -7,7 +7,9 @@ import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException
 import ch.ivyteam.ivy.bpm.error.BpmError;
 
 /**
- * The BPMN errors of the Business Rule Task. Catch them with an Error Boundary Event or an Error Start Event.
+ * The BPMN errors of a decision, raised by the callable <code>RuleEngine/Decide</code> and by
+ * <code>RuleEngine.decide</code>. Catch them with an Error Boundary Event on the Call Sub element or an Error Start
+ * Event; <code>rule:engine</code> catches all of them.
  */
 public final class RuleErrors {
 
@@ -17,7 +19,7 @@ public final class RuleErrors {
   public static final String TIMEOUT = "rule:engine:timeout";
   /** The call was refused: unknown model or decision, invalid DMN file or a failed evaluation. */
   public static final String DMN = "rule:engine:dmn";
-  /** The element is not configured completely or process data cannot be mapped to the decision. */
+  /** No decision is given, or the objects cannot be mapped to the decision. */
   public static final String MAPPING = "rule:engine:mapping";
 
   /** Attribute of the BPMN error: error code, e.g. MODEL_NOT_FOUND or EVALUATION_FAILED. */

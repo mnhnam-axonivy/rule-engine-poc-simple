@@ -10,8 +10,8 @@
           <div>
             <h1 class="ip-title">Invoice discount</h1>
             <p class="ip-lead">Change the customer tier or a quantity and click <strong>Apply rules</strong>. The dialog
-              calls the callable <code>InvoicePricing</code>: it sums the lines, its Business Rule Task asks the decision
-              runtime for the discount of <code>dmn/invoice-discount.dmn</code>, and it applies the discount.</p>
+              calls the callable <code>InvoicePricing</code>: it sums the lines, calls <code>RuleEngine/Decide</code> for
+              the discount of <code>dmn/invoice-discount.dmn</code>, and applies the discount.</p>
           </div>
           <div class="ip-version">
             <span class="ip-muted">Decided by</span>
