@@ -41,9 +41,8 @@ User documentation: [rule-engine-product/README.md](rule-engine-product/README.m
 The DMN engine is the image `apache/incubator-kie-kogito-jit-runner` of Apache KIE, the same release as the DMN
 editor of the connector:
 
-```bash
-docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless-stopped \
-       apache/incubator-kie-kogito-jit-runner:10.2.0
+```
+docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless-stopped apache/incubator-kie-kogito-jit-runner:10.2.0
 ```
 
 | Part | What it does |
@@ -65,7 +64,8 @@ Import `rule-engine`, `rule-engine-demo` and `rule-engine-editor` into the Desig
 tier or a quantity and click **Apply rules**. Change the rules in the Portal or in the editor dialog of
 `rule-engine-editor`, or change the `.dmn` file of the project, and apply them again.
 
-The DMN engine on its own: check a file, and evaluate it with inputs (with [jq](https://jqlang.org)):
+The DMN engine on its own: check a file, and evaluate it with inputs. In bash (Git Bash on Windows), with
+[jq](https://jqlang.org):
 
 ```bash
 curl -X POST -H "Content-Type: application/xml" --data-binary @rule-engine-demo/dmn/invoice-discount.dmn \
