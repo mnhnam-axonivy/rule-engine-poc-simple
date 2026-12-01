@@ -11,7 +11,7 @@ import java.util.Objects;
  * What a version changes in the fields that processes map: the decisions, the inputs each one needs and the results
  * each one gives, with their types, and a new input of the model that no decision needs yet. The rules of a decision table, its conditions and their results, are no fields: a
  * rule owner changes them freely. A changed field needs changed processes first: the .dmn file of the project, the
- * mapping of its Business Rule Tasks and a deployment.
+ * fields of the objects its processes pass to <code>RuleEngine/Decide</code>, and a deployment.
  */
 public final class FieldChanges {
 
@@ -56,8 +56,8 @@ public final class FieldChanges {
   }
 
   /**
-   * @return the inputs of the model that no decision needs. A Business Rule Task with all decisions of the model maps
-   *         every input of the model, also these.
+   * @return the inputs of the model that no decision needs. A call of all decisions of the model reads every input
+   *         of the model, also these.
    */
   private static List<String> unneededInputs(DmnModelInfo info) {
     var needed = new HashSet<String>();

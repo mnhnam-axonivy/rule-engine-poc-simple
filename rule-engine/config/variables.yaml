@@ -2,8 +2,8 @@
 Variables:
   RuleEngine:
     # Seconds to wait for the result of a decision, before the BPMN error rule:engine:timeout is raised.
-    # Holds for every Business Rule Task of the application.
+    # Holds for every decision of the application.
     TimeoutSeconds: "10"
-    # "true" stores the .dmn files of a project as versions in the file area of the application: when the project
-    # starts and when a file has changed. "false" leaves the versions to you (API or Rules UI).
+    # "true" stores the .dmn file of a project as a version in the file area of the application when one of its
+    # decisions is evaluated and the file is new or has changed. "false" leaves the versions to you (API or Rules UI).
     AutoDeploy: "true"

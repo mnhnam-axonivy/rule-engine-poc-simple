@@ -19,8 +19,8 @@
           ],
           "map" : {
             "out.decision" : "param.decision",
-            "out.input" : "param.input",
-            "out.resultType" : "param.resultType"
+            "out.input" : "param.#input",
+            "out.resultType" : "param.#resultType"
           }
         },
         "result" : {
@@ -28,7 +28,7 @@
             { "name" : "result", "type" : "Object", "desc" : "The object with the results: a new one of the result type, or the input object" }
           ],
           "map" : {
-            "result.result" : "in.result"
+            "result.result" : "in.#result"
           }
         }
       },
@@ -48,7 +48,7 @@
           "code" : [
             "import com.axonivy.utils.rule.engine.RuleEngine;",
             "",
-            "in.result = RuleEngine.decide(in.decision, in.input, in.resultType);"
+            "in.result = RuleEngine.decide(in.decision, in.#input, in.#resultType);"
           ]
         }
       },
@@ -70,7 +70,8 @@
       "name" : [
         "Evaluates a decision with the fields of objects, for a process that calls it with a Call Sub element,",
         "the way the callable of Smart Workflow serves the Portal. Errors are BPMN errors rule:engine:*,",
-        "for an Error Boundary Event on the Call Sub element. See RuleEngine.decide."
+        "for an Error Boundary Event on the Call Sub element. See RuleEngine.decide.",
+        "input and resultType may be null: # reads them without initializing them."
       ],
       "visual" : {
         "at" : { "x" : 256, "y" : 160 },

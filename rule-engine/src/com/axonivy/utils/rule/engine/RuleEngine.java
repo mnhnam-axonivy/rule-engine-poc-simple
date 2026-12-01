@@ -8,13 +8,13 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
+import com.axonivy.utils.rule.engine.decision.internal.ObjectDecision;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.engine.DmnEngine;
 import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
 import com.axonivy.utils.rule.engine.evaluation.Evaluator;
 import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateRequest;
 import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateResponse;
-import com.axonivy.utils.rule.engine.program.internal.ObjectDecision;
 import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
@@ -25,7 +25,8 @@ import ch.ivyteam.ivy.application.project.Project;
 
 /**
  * Java API of the Axon Ivy Rules Engine: evaluate decisions and manage the versions of DMN models.
- * <p>This is the API for a Rules UI. The versions are stored in the file area of the application, see
+ * <p>Processes evaluate a decision with the callable <code>RuleEngine/Decide</code>, which calls
+ * {@link #decide(String, Object, Class)}. The rest is the API for a Rules UI. The versions are stored in the file area of the application, see
  * {@link VersionStore}. Decisions are evaluated by the DMN engine of the Kogito JIT executor, in this JVM, see
  * {@link RuleEngineClient}. A change is live as soon as the call returns.</p>
  *
@@ -43,6 +44,12 @@ public final class RuleEngine {
   private interface Errors {
     String UNWRITABLE = "Cannot write %s";
   }
+
+  /**
+   * Prefix of the case custom field that stores the version of the model that decided, e.g.
+   * <code>ruleVersion_invoice-discount</code>.
+   */
+  public static final String VERSION_FIELD_PREFIX = "ruleVersion_";
 
   private static volatile DmnEngine engine;
 
@@ -76,9 +83,10 @@ public final class RuleEngine {
   }
 
   /**
-   * Evaluates a decision with the fields of objects, as the Business Rule Task does: each input reads the field of the
-   * input object with its name; each result fills the field with its name of a new object of the result type, or of
-   * the input object if there is no result type. The callable <code>RuleEngine/Decide</code> calls this.
+   * Evaluates a decision with the fields of objects, the way Smart Workflow maps the result of an agent: each input
+   * reads the field of the input object with its name; each result fills the field with its name of a new object of
+   * the result type, or of the input object if there is no result type. The callable <code>RuleEngine/Decide</code>
+   * calls this. The case remembers the version that decided, see {@link #VERSION_FIELD_PREFIX}.
    *
    * <pre><code>
    * Discount discount = (Discount) RuleEngine.decide("invoice-discount#discount", invoice, Discount.class);
@@ -90,8 +98,8 @@ public final class RuleEngine {
    * @param resultType the class of a new object for the results, with a public constructor without parameters; null:
    *        the results go into the input object
    * @return the object with the results
-   * @throws ch.ivyteam.ivy.bpm.error.BpmError rule:engine:mapping, rule:engine:dmn or rule:engine:timeout, as the
-   *         Business Rule Task throws them
+   * @throws ch.ivyteam.ivy.bpm.error.BpmError rule:engine:mapping, rule:engine:dmn or rule:engine:timeout, see
+   *         {@link com.axonivy.utils.rule.engine.decision.RuleErrors}
    */
   public static Object decide(String decision, Object input, Class<?> resultType) {
     return ObjectDecision.decide(decision, input, resultType);

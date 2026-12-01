@@ -146,10 +146,21 @@ public final class ObjectMapping {
     if (exact.isPresent()) {
       return exact;
     }
-    String wanted = FieldLocator.normalize(fieldName);
+    String wanted = normalize(fieldName);
     return BeanProperties.of(type).stream()
-        .filter(property -> FieldLocator.normalize(property.name()).equals(wanted))
+        .filter(property -> normalize(property.name()).equals(wanted))
         .findFirst();
+  }
+
+  /** @return the name without case, blanks and separators: <code>Risk Level</code> and <code>riskLevel</code> are equal */
+  static String normalize(String name) {
+    var normalized = new StringBuilder();
+    for (char character : name.toCharArray()) {
+      if (Character.isLetterOrDigit(character)) {
+        normalized.append(Character.toLowerCase(character));
+      }
+    }
+    return normalized.toString();
   }
 
   /** @return e.g. <code>Invoice</code>, for a message */

@@ -11,7 +11,7 @@ import com.axonivy.utils.rule.engine.mapping.DmnType;
 
 /**
  * The inputs and results of a model whose types this version does not map, see {@link DmnType}: a date, a structure,
- * a list and so on, also no type at all and Any. Such a model is not stored, and no Business Rule Task evaluates it.
+ * a list and so on, also no type at all and Any. Such a model is not stored, and not evaluated.
  */
 public final class UnsupportedTypes {
 

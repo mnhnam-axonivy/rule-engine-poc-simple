@@ -1,14 +1,14 @@
 package com.axonivy.utils.rule.engine.demo;
 
+import com.axonivy.utils.rule.engine.RuleEngine;
+
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * Which version of a model decided. The Business Rule Task stores it on the case as the custom field
- * <code>ruleVersion_&lt;model&gt;</code>.
+ * Which version of a model decided. The callable <code>RuleEngine/Decide</code> stores it on the case as the custom
+ * field <code>ruleVersion_&lt;model&gt;</code>.
  */
 public final class RuleVersion {
-
-  private static final String FIELD_PREFIX = "ruleVersion_";
 
   private RuleVersion() {}
 
@@ -18,7 +18,7 @@ public final class RuleVersion {
     if (wfCase == null) {
       return null;
     }
-    String version = wfCase.customFields().stringField(FIELD_PREFIX + model).getOrNull();
+    String version = wfCase.customFields().stringField(RuleEngine.VERSION_FIELD_PREFIX + model).getOrNull();
     return version == null ? null : Integer.valueOf(version);
   }
 }

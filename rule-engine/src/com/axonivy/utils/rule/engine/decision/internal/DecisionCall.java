@@ -1,4 +1,4 @@
-package com.axonivy.utils.rule.engine.program.internal;
+package com.axonivy.utils.rule.engine.decision.internal;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,6 +9,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.axonivy.utils.rule.engine.RuleEngine;
 import com.axonivy.utils.rule.engine.RuleEngineConfig;
+import com.axonivy.utils.rule.engine.decision.RuleErrors;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
@@ -23,9 +24,9 @@ import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * One evaluation of a selected decision, for the Business Rule Task and for <code>RuleEngine.decide</code>: the active
- * version of the model, the inputs it needs, the evaluation, and the results of the selected decisions. A changed .dmn
- * file is stored as a new version first.
+ * One evaluation of a selected decision, for <code>RuleEngine.decide</code>: the active version of the model, the
+ * inputs it needs, the evaluation, and the results of the selected decisions. A changed .dmn file is stored as a new
+ * version first.
  *
  * @param inputs the inputs the selected decisions need in the active version
  */
@@ -41,11 +42,8 @@ record DecisionCall(RuleSelection selection, RuleEngineClient client, VersionSto
     String VERSION_NOT_REMEMBERED = "Rule engine: version %d of model '%s' not stored on the case: %s";
   }
 
-  /**
-   * @param evaluator who evaluates, for a message, e.g. <code>The Business Rule Task 'price'</code>
-   * @throws IllegalArgumentException if the model cannot be read or the decision is not in it
-   */
-  static DecisionCall prepare(RuleSelection selection, String evaluator) {
+  /** @throws IllegalArgumentException if the model cannot be read or the decision is not in it */
+  static DecisionCall prepare(RuleSelection selection) {
     RuleEngineConfig config = RuleEngineConfig.fromVariables();
     RuleEngineClient client = RuleEngine.client(config);
     VersionStore store = VersionStore.current();
@@ -61,7 +59,7 @@ record DecisionCall(RuleSelection selection, RuleEngineClient client, VersionSto
     List<String> findings = UnsupportedTypes.of(info, inputs, selection.decisions(info));
     if (!findings.isEmpty()) {
       String summary = UnsupportedTypes.summary(StringUtils.capitalize(selection.described()), findings);
-      throw RuleErrors.mapping(Errors.UNSUPPORTED.formatted(summary, evaluator));
+      throw RuleErrors.mapping(Errors.UNSUPPORTED.formatted(summary, ObjectDecision.EVALUATOR));
     }
     return new DecisionCall(selection, client, store, active, info, inputs);
   }
@@ -90,9 +88,10 @@ record DecisionCall(RuleSelection selection, RuleEngineClient client, VersionSto
   }
 
   /**
-   * A changed .dmn file is stored as a new version before it is evaluated. The file is searched in the current project
-   * and the projects it requires, then in the projects that require it: the callable <code>RuleEngine/Decide</code>
-   * runs in the rule engine, the file is in the project that calls it.
+   * A changed .dmn file is stored as a new version before it is evaluated; a file that was never evaluated is stored
+   * with its first evaluation. The file is searched in the current project and the projects it requires, then in the
+   * projects that require it: the callable <code>RuleEngine/Decide</code> runs in the rule engine, the file is in the
+   * project that calls it.
    */
   private static void registerProjectFile(RuleEngineClient client, VersionStore store, String model) {
     projectFile(Project.current(), model).map(ProjectDmnFiles::load)
@@ -114,7 +113,7 @@ record DecisionCall(RuleSelection selection, RuleEngineClient client, VersionSto
     try {
       var wfCase = Ivy.wfCase();
       if (wfCase != null) {
-        wfCase.customFields().stringField(RuleTaskExecutor.VERSION_FIELD_PREFIX + model).set(String.valueOf(version));
+        wfCase.customFields().stringField(RuleEngine.VERSION_FIELD_PREFIX + model).set(String.valueOf(version));
       }
     } catch (RuntimeException ex) {
       Ivy.log().debug(Logs.VERSION_NOT_REMEMBERED.formatted(version, model, ex.getMessage()));

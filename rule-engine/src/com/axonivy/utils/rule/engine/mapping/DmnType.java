@@ -21,18 +21,18 @@ import java.util.Set;
  *
  * <p>Every other type is refused: a date, a time, a duration, an enum, a data class, a list, and an input or result
  * of a model that declares no type or <code>Any</code>. The checks are in
- * {@link ValueConverter} (the values of a Business Rule Task) and in
+ * {@link ValueConverter} (the values of the fields of objects) and in
  * {@link com.axonivy.utils.rule.engine.dmn.UnsupportedTypes} (the types a model declares).</p>
  */
 public enum DmnType {
 
-  STRING("string", String.class),
-  BOOLEAN("boolean", Boolean.class),
-  NUMBER("number", Number.class);
+  STRING("string"),
+  BOOLEAN("boolean"),
+  NUMBER("number");
 
   /** The supported types as a .dmn file names them, for a message. */
   public static final String DMN_NAMES = "string, number and boolean";
-  /** The supported types as process data has them, for a message. */
+  /** The supported types as the fields of objects have them, for a message. */
   public static final String JAVA_NAMES = "String, Boolean and Number (Integer, Long, Double, Float, BigDecimal and the like)";
 
   private static final Set<Class<?>> BOOLEANS = Set.of(Boolean.class, boolean.class);
@@ -42,21 +42,14 @@ public enum DmnType {
       int.class, long.class, short.class, byte.class, double.class, float.class);
 
   private final String dmnName;
-  private final Class<?> ivyType;
 
-  DmnType(String dmnName, Class<?> ivyType) {
+  DmnType(String dmnName) {
     this.dmnName = dmnName;
-    this.ivyType = ivyType;
   }
 
   /** @return the name of the type in a .dmn file, e.g. <code>number</code> */
   public String dmnName() {
     return dmnName;
-  }
-
-  /** @return the Ivy type that takes every value of this type: the mask of the Business Rule Task requires it */
-  public Class<?> ivyType() {
-    return ivyType;
   }
 
   /**
