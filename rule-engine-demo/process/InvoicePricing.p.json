@@ -74,10 +74,8 @@
         "javaClass" : "com.axonivy.utils.rule.engine.BusinessRuleTask",
         "userConfig" : {
           "decision" : "invoice-discount#discount",
-          "decision[invoice-discount#discount].input.customerTier" : "in.invoice.customerTier",
-          "decision[invoice-discount#discount].input.orderAmount" : "in.invoice.orderAmount",
-          "decision[invoice-discount#discount].output.discountPercent" : "in.invoice.discountPercent",
-          "decision[invoice-discount#discount].output.discountReason" : "in.invoice.discountReason"
+          "input" : "in.invoice",
+          "resultMapping" : "in.invoice"
         }
       },
       "visual" : {
@@ -146,9 +144,9 @@
       "id" : "f30",
       "type" : "ProcessAnnotation",
       "name" : [
-        "The Business Rule Task maps in.invoice.customerTier and in.invoice.orderAmount",
-        "to the inputs of the decision discount, and its results",
-        "discountPercent and discountReason to the fields of in.invoice."
+        "The Business Rule Task reads the inputs customerTier and orderAmount",
+        "from the fields of in.invoice with their names, and writes the results",
+        "discountPercent and discountReason into the fields of in.invoice."
       ],
       "visual" : {
         "at" : { "x" : 400, "y" : 248 },

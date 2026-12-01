@@ -139,6 +139,83 @@ class TestBusinessRuleTask {
   }
 
   /**
+   * The mask of this version, as the agent of Smart Workflow has it: the inputs read the fields of the object of Read
+   * inputs from by their names; a new object of the result type gets the results and goes to Map result to.
+   */
+  @Test
+  void objects_resultType_givesANewObject(BpmClient client) {
+    storeOffer();
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":0.5}}"));
+
+    TestData result = run(client, "objectsResultType", sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
+    assertThat(input.propertyNames()).as("the fields of in named like the inputs").containsExactlyInAnyOrder("amount", "type");
+    assertThat(input.get("type").asString()).isEqualTo("Silver");
+    assertThat(result.getRecommendation().getProduct()).isEqualTo("Lamp");
+    assertThat(result.getRecommendation().getScore()).isEqualTo(0.5);
+  }
+
+  /** Without a result type, the results fill the fields of the input object with their names. */
+  @Test
+  void objects_withoutResultType_fillTheInputObject(BpmClient client) {
+    TestStore.store("mock-in-place", TestStore.dmn("mock-in-place", "discount", List.of("discount:number", "nextStep"),
+        "amount:number"), VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":{\"discount\":5,\"nextStep\":\"Gold customer\"}}"));
+
+    TestData result = run(client, "objectsInPlace", sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getDiscount().intValue()).isEqualTo(5);
+    assertThat(result.getNextStep()).isEqualTo("Gold customer");
+  }
+
+  /** An input without a field of its name in the object is a mapping error that names it; nothing is evaluated. */
+  @Test
+  void objects_inputWithoutField_isAMappingError(BpmClient client) {
+    TestStore.store("mock-in-place", TestStore.dmn("mock-in-place", "discount", List.of("discount:number", "nextStep"),
+        "amount:number", "loyaltyLevel"), VersionSource.API, null);
+
+    TestData result = run(client, "objectsInPlace", sampleData());
+
+    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
+    assertThat(result.getErrorMessage()).contains("objectsInPlace", "TestData", "[loyaltyLevel]");
+    assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
+  }
+
+  /** The callable RuleEngine/Decide, for a Call Sub element, as the callable of Smart Workflow serves the Portal. */
+  @Test
+  void decideCallable_givesANewObjectOfTheResultType(BpmClient client) {
+    storeOffer();
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":0.5}}"));
+
+    TestData result = run(client, "decideCallable", sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(MockDmnEngine.calls("evaluate").get(0).input().propertyNames()).containsExactlyInAnyOrder("amount", "type");
+    assertThat(result.getRecommendation().getProduct()).isEqualTo("Lamp");
+    assertThat(result.getRecommendation().getScore()).isEqualTo(0.5);
+  }
+
+  /** An error of the decision is a BPMN error that reaches the Error Boundary Event on the Call Sub element. */
+  @Test
+  void decideCallable_errorReachesTheCaller(BpmClient client) {
+    storeOffer();
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.failed("offer", "no rule matched"));
+
+    TestData result = run(client, "decideCallable", sampleData());
+
+    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.DMN);
+    assertThat(result.getErrorMessage()).contains("no rule matched");
+  }
+
+  private static void storeOffer() {
+    TestStore.store("mock-objects", TestStore.dmn("mock-objects", "offer", List.of("product", "score:number"),
+        "amount:number", "type"), VersionSource.API, null);
+  }
+
+  /**
    * A table with several output columns, one of them named like the decision: each column goes to the field chosen
    * for it. The decision as a whole is no row of the mask, so a column with its name is no whole result.
    */

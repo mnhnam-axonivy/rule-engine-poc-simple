@@ -14,6 +14,7 @@ import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
 import com.axonivy.utils.rule.engine.evaluation.Evaluator;
 import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateRequest;
 import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateResponse;
+import com.axonivy.utils.rule.engine.program.internal.ObjectDecision;
 import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
@@ -72,6 +73,28 @@ public final class RuleEngine {
     var store = VersionStore.current();
     return Evaluator.evaluate(client(), store, store.active(model),
         EvaluateRequest.builder().decision(decision).input(input).build());
+  }
+
+  /**
+   * Evaluates a decision with the fields of objects, as the Business Rule Task does: each input reads the field of the
+   * input object with its name; each result fills the field with its name of a new object of the result type, or of
+   * the input object if there is no result type. The callable <code>RuleEngine/Decide</code> calls this.
+   *
+   * <pre><code>
+   * Discount discount = (Discount) RuleEngine.decide("invoice-discount#discount", invoice, Discount.class);
+   * RuleEngine.decide("invoice-discount#discount", invoice, null); // the results go into the invoice
+   * </code></pre>
+   *
+   * @param decision <code>model#decision</code>, or <code>model</code> for all decisions of the model
+   * @param input the object the inputs read their fields from; null if the decision needs no input
+   * @param resultType the class of a new object for the results, with a public constructor without parameters; null:
+   *        the results go into the input object
+   * @return the object with the results
+   * @throws ch.ivyteam.ivy.bpm.error.BpmError rule:engine:mapping, rule:engine:dmn or rule:engine:timeout, as the
+   *         Business Rule Task throws them
+   */
+  public static Object decide(String decision, Object input, Class<?> resultType) {
+    return ObjectDecision.decide(decision, input, resultType);
   }
 
   /**

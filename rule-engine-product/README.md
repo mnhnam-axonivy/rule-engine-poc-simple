@@ -6,12 +6,13 @@ by the DMN engine of the Kogito JIT executor of Apache KIE, inside the Axon Ivy 
 
 The Axon Ivy Rules Engine is based on Kogito and Drools from the open source project Apache KIE.
 
-- **Business Rule Task**: a process element that evaluates a decision with your process data. Its mask maps each
-  input and each result of the decision to process data.
+- **Business Rule Task**: a process element that evaluates a decision with your process data. Its mask reads the
+  inputs from the fields of an object and writes the results into the fields of an object, found by their names, the
+  way Smart Workflow maps the result of an agent.
 - **Rules change without deployment**: a new version of a model is live with the next evaluation.
   Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
-- **Start from your process data**: New DMN Rule in the menu of a project generates a ready-to-edit `.dmn` file from
-  fields of your data classes, and you only fill in the rules.
+- **Call it from any process**: the callable `RuleEngine/Decide` evaluates a decision with objects, for a Call Sub
+  element.
 - **Nothing to run beside the Axon Ivy Engine**: the DMN engine comes with the connector and keeps no data.
   Every evaluation carries the DMN file of the version.
 - **Edit rules in the browser**: the DMN editor of Apache KIE in a dialog, project `rule-engine-editor`, for the
@@ -26,7 +27,7 @@ and see which rule decided.
 | Part | What it shows |
 | --- | --- |
 | Dialog `InvoicePricingDialog` | The customer, the customer tier and five lines. **Apply rules** shows the order amount, the discount with its reason and the total, and the table of the version that decided, with the rule that matched marked. |
-| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task maps `in.invoice.customerTier` and `in.invoice.orderAmount` to the inputs of the decision, and its results to `in.invoice.discountPercent` and `in.invoice.discountReason`. A Script applies the discount. An error comes back in `errorCode` and `errorMessage`. |
+| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task reads the inputs `customerTier` and `orderAmount` from the fields of `in.invoice`, and writes the results `discountPercent` and `discountReason` into them. A Script applies the discount. An error comes back in `errorCode` and `errorMessage`. |
 | `dmn/invoice-discount.dmn` | One decision table, hit policy FIRST: seven rules from Platinum to Standard, for orders below and from 10,000. |
 
 Try this on the page:
@@ -59,25 +60,27 @@ The variables of the connector, in the variables of your application:
 
 ### 3. Use the Business Rule Task
 
-1. Put your `.dmn` file in the folder `dmn` of your project, or create one, see
-   [Create a DMN rule from your data classes](#4-create-a-dmn-rule-from-your-data-classes).
+1. Put your `.dmn` file in the folder `dmn` of your project, or write one, see
+   [Write a DMN rule](#4-write-a-dmn-rule).
 2. Add the element **BusinessRuleTask** from *Extensions › Program Elements* to your process.
 3. Select the decision in the dropdown **DMN decision**. It lists every `.dmn` file of the project and its decisions.
-4. Map its inputs and results: each one is a row with its name, its type below it and a script field.
+4. Say where its inputs come from and where its results go. The mask is the same for every decision, as the one
+   of the agent of Smart Workflow:
 
-| Group | Row | Meaning |
-| --- | --- | --- |
-| Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
-| Input | One per input the decision needs | The process data the input reads: a field like `in.invoice.orderAmount`, or a calculation like `in.total * 2`. Every input needs one. |
-| Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. |
+| Group | Field | Example | Meaning |
+| --- | --- | --- | --- |
+| Decision | DMN decision | `invoice-discount › discount` | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
+| Input | Read inputs from | `in.invoice` | Each input reads the field of this object with its name. Empty: the process data, `in`. |
+| Output | Expect result of type | `com.acme.Discount.class` | A new object of this class gets each result in the field with its name. |
+| Output | Map result to | `in.discount`, or `in.invoice` | With a result type: the new object is assigned to it. Without: each result fills the field with its name of this object; empty, of the input object. |
 
-The mask shows the rows of the first selected decision, as a mapping table. That needs the inscription view of the VS Code extension in `vscode-designer` of this repository: the
-inscription API builds the mask without the configuration of the element, so the released Designer shows the rows of
-every decision of the project.
+A decision with several output columns fills a field per column, each named like its column; a decision with one
+output fills the field named like the decision. A result without a field is not written. Only the fields of the object
+itself count, not those of an object in it; a name that only differs in case, blanks or separators finds its field
+too.
 
-An element that maps nothing of its decision, for example one saved before its mask had a mapping, finds the fields
-by name as before: an input `customerTier` reads the field `customerTier` of the process data, also of a nested data
-class, and a result fills the field with its name. The Runtime Log says so; map the element to end it.
+Leave Input and Output empty, and each input reads, each result fills the field with its name anywhere in the process
+data, also in a nested data class.
 
 **Types.** This version maps texts, numbers and truth values, in both directions:
 
@@ -93,8 +96,7 @@ or a result without a type, or with the type `Any`, is refused too.
 
 | Where | What is checked |
 | --- | --- |
-| New DMN Rule | The panel lists every field; a field of another type is marked *(unsupported type)* and cannot be chosen. |
-| The mask of the Business Rule Task | An input or a result of another type says *not supported* in its tooltip, and so does its decision in the dropdown. |
+| The mask of the Business Rule Task | A decision with an input or a result of another type says *not supported* in the dropdown. |
 | A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type, a field of another type, and process data that is a text where the model declares a number raise `rule:engine:mapping`. |
 | The Portal and the editor | **Check** reports the types that are not supported; such a model is not saved and not activated. |
 
@@ -113,23 +115,33 @@ catches all of them.
 | --- | --- |
 | `rule:engine:timeout` | The DMN engine did not answer within `RuleEngine.TimeoutSeconds`. |
 | `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, a DMN file with a type that is not supported, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
-| `rule:engine:mapping` | No decision selected, an input has no process data, a result does not fit its field, or process data or a field has a type that is not supported. |
+| `rule:engine:mapping` | No decision selected, the input object has no field for an input, a result does not fit its field, or a field has a type that is not supported. |
 
-### 4. Create a DMN rule from your data classes
+### 4. Write a DMN rule
 
-With the VS Code extension in `vscode-designer` of this repository:
+1. Create `dmn/<name>.dmn` in your project and open it with the [Apache KIE DMN editor for VS Code](https://marketplace.visualstudio.com/items?itemName=kie-group.vscode-extension-kogito-bundle).
+   The name of the file is the name of the model; it must not be taken by another `.dmn` file of the project or of
+   the projects it requires.
+2. Add an input data node per input and a decision with a decision table. Give every input and every output column a
+   type: `string`, `number` or `boolean`.
+3. Name the inputs and outputs like the fields of the objects they map, e.g. `customerTier` for
+   `in.invoice.customerTier`.
+4. Write the rules, then select the decision in a Business Rule Task.
 
-1. Right-click the project and choose **Axon Ivy › New › DMN Rule**, then enter its name. The name must not be taken
-   by another `.dmn` file of the project or of the projects it requires.
-2. A panel opens. Under **Inputs** and **Outputs**, search the fields of the data classes of the project and of the
-   projects it requires, and choose one per row; **Add more** adds a row. A field of the types String, Boolean and
-   the number types can be chosen; a field of another type is marked *(unsupported type)*. **Create decision table** writes
-   `dmn/<name>.dmn`, **Skip** keeps a table with one input and one output to rename.
-3. Write your rules above the placeholder rule, in the DMN editor.
-4. Select the decision in a Business Rule Task and map its inputs and results.
+### 5. Call a decision from a process
 
-The generated model has one input node per field, named like the field, and one decision table with a
-column per input and output: a string, a number or a boolean.
+The callable `RuleEngine/Decide` of the rule engine evaluates a decision with objects, for a Call Sub element, as the
+callable of Smart Workflow serves the Portal:
+
+| Parameter | Example | Meaning |
+| --- | --- | --- |
+| `decision` (String) | `"invoice-discount#discount"` | `model#decision`, or the model for all of its decisions. |
+| `input` (Object) | `in.invoice` | The object the inputs read their fields from. |
+| `resultType` (Class) | `com.acme.Discount.class` | The class of a new object for the results; null: the results go into the input object. |
+| result `result` (Object) | `out.discount = result.result as com.acme.Discount` | The new object, or the input object. |
+
+Its errors are those of the Business Rule Task: put an Error Boundary Event with `rule:engine` on the Call Sub
+element. In Java: `RuleEngine.decide(decision, input, resultType)`.
 
 ## Edit rules in the browser
 

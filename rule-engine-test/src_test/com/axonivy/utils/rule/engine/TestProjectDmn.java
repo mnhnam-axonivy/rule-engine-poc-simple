@@ -284,30 +284,21 @@ class TestProjectDmn {
         .contains("invoice-approval#dueDate", "invoice-approval").doesNotContain("invoice-approval#riskLevel");
   }
 
+  /** The same fields for every decision, as the agent of Smart Workflow has them: the released Designer shows them. */
   @Test
-  void inscriptionMask_mapsTheInputsAndResultsOfEachChoice() {
+  void inscriptionMask_mapsObjects_asSmartWorkflowDoes() {
     var ui = new RecordingUi();
     new BusinessRuleTask().editor(ui.ui());
 
-    String dueDate = Conf.choice("invoice-approval", "dueDate");
-    String approval = Conf.choice("invoice-approval", "approval");
-    String allOfApproval = Conf.choice("invoice-approval", null);
-    assertThat(ui.fieldLabels).as("a script field per input and result of a choice, named like it")
-        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "invoiceDate")
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "fourEyes")
-        .containsEntry(Conf.inputKey(allOfApproval, "amount"), "amount")
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "fourEyes");
-    assertThat(ui.fieldLabels).as("only the inputs the decision needs")
-        .doesNotContainKey(Conf.inputKey(dueDate, "amount"));
-    assertThat(ui.fields).as("each field once").doesNotHaveDuplicates();
-    assertThat(ui.fieldHelps).as("its type, the tooltip of its row; a type that is not supported says so")
-        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date · " + RuleTaskEditor.NOT_SUPPORTED)
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "boolean")
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval");
-    assertThat(ui.fieldTypes).as("the Ivy type of the DMN type, which the Designer checks the process data against")
-        .containsEntry(Conf.inputKey("discount#discount", "purchaseAmount"), Number.class)
-        .containsEntry(Conf.inputKey("discount#discount", "type"), String.class)
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), Boolean.class)
-        .doesNotContainKey(Conf.inputKey(dueDate, "invoiceDate"));
+    assertThat(ui.fields).as("no field per input or result of a decision")
+        .containsExactly(Conf.DECISION, Conf.INPUT, Conf.RESULT_TYPE, Conf.RESULT_MAPPING);
+    assertThat(ui.fieldLabels)
+        .containsEntry(Conf.INPUT, "Read inputs from:")
+        .containsEntry(Conf.RESULT_TYPE, "Expect result of type:")
+        .containsEntry(Conf.RESULT_MAPPING, "Map result to:");
+    assertThat(ui.fieldTypes).as("an object, a class and an object, which the Designer checks")
+        .containsEntry(Conf.INPUT, Object.class)
+        .containsEntry(Conf.RESULT_TYPE, Class.class)
+        .containsEntry(Conf.RESULT_MAPPING, Object.class);
   }
 }

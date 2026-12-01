@@ -13,15 +13,17 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Reads the properties of a data class with plain reflection: fields with a public getter, in declaration order.
+ * Reads and writes the properties of a data class with plain reflection: fields with a public getter, in declaration
+ * order, and their public setters.
  */
 public final class BeanProperties {
 
   /**
    * @param name property name, e.g. <code>purchaseAmount</code>
    * @param type declared type including generics, e.g. <code>List&lt;String&gt;</code>
+   * @param setter null if the property cannot be written
    */
-  public record Property(String name, Type type, Method getter) {
+  public record Property(String name, Type type, Method getter, Method setter) {
 
     public Object read(Object bean) {
       try {
@@ -30,10 +32,24 @@ public final class BeanProperties {
         throw new IllegalStateException(Errors.UNREADABLE.formatted(name, bean.getClass().getName()), ex);
       }
     }
+
+    /** @throws IllegalStateException if the property has no setter or the setter fails */
+    public void write(Object bean, Object value) {
+      if (setter == null) {
+        throw new IllegalStateException(Errors.READ_ONLY.formatted(name, bean.getClass().getName()));
+      }
+      try {
+        setter.invoke(bean, value);
+      } catch (ReflectiveOperationException ex) {
+        throw new IllegalStateException(Errors.UNWRITABLE.formatted(name, bean.getClass().getName()), ex);
+      }
+    }
   }
 
   private interface Errors {
     String UNREADABLE = "Cannot read '%s' of %s";
+    String UNWRITABLE = "Cannot write '%s' of %s";
+    String READ_ONLY = "'%s' of %s has no setter";
   }
 
   private static final List<String> FRAMEWORK_PACKAGES = List.of("java.", "javax.", "jakarta.", "ch.ivyteam.");
@@ -75,7 +91,7 @@ public final class BeanProperties {
       for (Field field : type.getDeclaredFields()) {
         if (!Modifier.isStatic(field.getModifiers()) && !field.isSynthetic()) {
           getter(beanClass, field.getName())
-              .ifPresent(getter -> properties.putIfAbsent(field.getName(), property(field.getName(), getter)));
+              .ifPresent(getter -> properties.putIfAbsent(field.getName(), property(beanClass, field.getName(), getter)));
         }
       }
     }
@@ -83,12 +99,22 @@ public final class BeanProperties {
 
   private static void addGetterOnlyProperties(Class<?> beanClass, Map<String, Property> properties) {
     for (Method method : beanClass.getMethods()) {
-      propertyName(method).ifPresent(name -> properties.putIfAbsent(name, property(name, method)));
+      propertyName(method).ifPresent(name -> properties.putIfAbsent(name, property(beanClass, name, method)));
     }
   }
 
-  private static Property property(String name, Method getter) {
-    return new Property(name, getter.getGenericReturnType(), getter);
+  private static Property property(Class<?> beanClass, String name, Method getter) {
+    return new Property(name, getter.getGenericReturnType(), getter, setter(beanClass, name, getter.getReturnType()));
+  }
+
+  /** @return the public setter of the property for the type of its getter, null if there is none */
+  private static Method setter(Class<?> beanClass, String name, Class<?> type) {
+    try {
+      Method method = beanClass.getMethod("set" + capitalize(name), type);
+      return Modifier.isStatic(method.getModifiers()) ? null : method;
+    } catch (NoSuchMethodException ex) {
+      return null;
+    }
   }
 
   private static List<Class<?>> hierarchy(Class<?> beanClass) {

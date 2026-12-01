@@ -21,6 +21,8 @@ record RuleSelection(String model, String decision) {
     String NEW_DMN_GONE = "The Business Rule Task '%s' asks for 'New DMN...', which is no longer offered. Create the "
         + ".dmn file with Axon Ivy > New > DMN Rule in the menu of the project and select its decision.";
     String NO_DECISION = "Version %d of model '%s' has no decision '%s'. Its decisions are: %s";
+    String NOTHING_GIVEN = "No decision given: '%s'. Name it like model#decision, e.g. invoice-discount#discount, "
+        + "or name the model for all of its decisions.";
   }
 
   private interface Logs {
@@ -43,6 +45,22 @@ record RuleSelection(String model, String decision) {
     if (NEW_DMN.equals(value)) {
       throw RuleErrors.mapping(Errors.NEW_DMN_GONE.formatted(element.name()));
     }
+    return parse(value);
+  }
+
+  /**
+   * @param value a decision as the dropdown names it, e.g. a parameter of <code>RuleEngine.decide</code>:
+   *        <code>model#decision</code>, or <code>model</code> for all decisions of the model
+   */
+  static RuleSelection of(String value) {
+    String trimmed = StringUtils.trimToEmpty(value);
+    if (trimmed.isEmpty() || trimmed.startsWith(Conf.SEPARATOR)) {
+      throw RuleErrors.mapping(Errors.NOTHING_GIVEN.formatted(value));
+    }
+    return parse(trimmed);
+  }
+
+  private static RuleSelection parse(String value) {
     int separatorIndex = value.indexOf(Conf.SEPARATOR);
     String model = separatorIndex < 0 ? value : value.substring(0, separatorIndex);
     String decision = separatorIndex < 0 ? null : StringUtils.trimToNull(value.substring(separatorIndex + 1));

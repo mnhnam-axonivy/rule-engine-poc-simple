@@ -1,39 +1,27 @@
 package com.axonivy.utils.rule.engine.program.internal;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
-import org.apache.commons.lang3.StringUtils;
-
-import com.axonivy.utils.rule.engine.RuleEngine;
-import com.axonivy.utils.rule.engine.RuleEngineConfig;
-import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
-import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
-import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
-import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
-import com.axonivy.utils.rule.engine.evaluation.Evaluator;
-import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateRequest;
-import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateResponse;
-import com.axonivy.utils.rule.engine.version.ModelDeployer;
-import com.axonivy.utils.rule.engine.version.VersionStore;
-import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
+import com.axonivy.utils.rule.engine.mapping.ObjectMapping;
 
-import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.bpm.error.BpmError;
 import ch.ivyteam.ivy.environment.Ivy;
 import ch.ivyteam.ivy.process.program.exec.ProgramContext;
 
 /**
- * Runs a Business Rule Task: maps process data to the inputs of the decision, lets the DMN engine evaluate the
- * active version of the model and writes the results back to the process data. Inputs and results go where the
- * mapping of the element says: every input needs process data, a result without a field is not written. An element
- * that maps nothing of its decision, e.g. one saved before its mask had a mapping, finds the fields by name as before
- * (see {@link NameMapping}). The versions are stored in the file area of the application; a changed .dmn file of the
- * project is stored as a new version first.
- * <p>Inputs and results are texts, numbers and truth values, see {@link com.axonivy.utils.rule.engine.mapping.DmnType}. A decision with another type is not
- * evaluated, and process data of another type is not mapped: both are a mapping error.</p>
+ * Runs a Business Rule Task: reads the inputs of the decision, lets the DMN engine evaluate the active version of the
+ * model and writes the results, as its mask says, the way Smart Workflow maps the result of an agent:
+ * <ul>
+ * <li>each input reads the field with its name of the object of <i>Read inputs from</i>, the process data if it is
+ * empty;</li>
+ * <li>with <i>Expect result of type</i>, a new object of that class gets each result in the field with its name and is
+ * assigned to <i>Map result to</i>; without it, each result fills the field with its name of the object of <i>Map
+ * result to</i>, or of the input object.</li>
+ * </ul>
+ * An element with none of these fields set reads the mapping of a process of rule-engine-poc, a key per input and
+ * result, or, if it has none either, finds the fields by name anywhere in the process data (see {@link NameMapping}).
+ * <p>Inputs and results are texts, numbers and truth values, see {@link com.axonivy.utils.rule.engine.mapping.DmnType}. A
+ * decision with another type is not evaluated, and a field of another type is not mapped: both are a mapping
+ * error.</p>
  */
 public class RuleTaskExecutor {
 
@@ -41,14 +29,17 @@ public class RuleTaskExecutor {
   public static final String VERSION_FIELD_PREFIX = "ruleVersion_";
 
   private interface Errors {
-    String UNREADABLE = "Version %d of model '%s' cannot be read as DMN.";
-    String UNSUPPORTED = "%s The Business Rule Task '%s' cannot evaluate it.";
+    String NO_TARGET = "The Business Rule Task '%s' expects a result of type %s, but 'Map result to' is empty: name "
+        + "where the result goes, e.g. in.discount.";
+    String NO_OBJECT = "The Business Rule Task '%s' has no object for its results: '%s' gives null.";
+    String MAPPING = "The Business Rule Task '%s': %s";
   }
 
   private interface Logs {
-    String BY_NAME = "The Business Rule Task '%s' maps none of the inputs and results of %s: it finds them by name in "
-        + "the process data, as before. Map them in its mask.";
-    String VERSION_NOT_REMEMBERED = "Rule engine: version %d of model '%s' not stored on the case: %s";
+    String BY_NAME = "Rule engine: the Business Rule Task '%s' maps nothing of %s: it finds the inputs and results by "
+        + "name in the process data.";
+    String NOTHING_WRITTEN = "Rule engine: the Business Rule Task '%s' wrote no result of %s: %s has no field named "
+        + "like one of them.";
   }
 
   private final ProgramContext context;
@@ -61,10 +52,14 @@ public class RuleTaskExecutor {
 
   public void execute() {
     try {
-      var data = new ProcessData(context);
       RuleSelection selection = RuleSelection.of(element);
       try {
-        evaluate(selection, data);
+        var call = DecisionCall.prepare(selection, "The Business Rule Task '" + element.name() + "'");
+        if (element.mapsObjects()) {
+          evaluateWithObjects(call);
+        } else {
+          evaluateWithProcessData(call, new ProcessData(context));
+        }
       } catch (RuleEngineException ex) {
         throw RuleErrors.of(ex, selection.model());
       }
@@ -77,86 +72,60 @@ public class RuleTaskExecutor {
     }
   }
 
-  private void evaluate(RuleSelection selection, ProcessData data) {
-    RuleEngineConfig config = RuleEngineConfig.fromVariables();
-    RuleEngineClient client = RuleEngine.client(config);
-    VersionStore store = VersionStore.current();
-    if (config.autoDeploy()) {
-      registerProjectFile(client, store, selection.model());
+  /** The mask of this version: the fields of objects, found by their names. */
+  private void evaluateWithObjects(DecisionCall call) {
+    Object source = element.evaluate(Conf.INPUT, ProcessData.VARIABLE, Object.class);
+    Class<?> resultType = element.evaluate(Conf.RESULT_TYPE, null, Class.class);
+    if (resultType != null && element.mapping(Conf.RESULT_MAPPING) == null) {
+      throw RuleErrors.mapping(Errors.NO_TARGET.formatted(element.name(), resultType.getName()));
     }
-    ModelVersion active = store.active(selection.model());
-    DmnModelInfo info = describe(store, active);
-    List<String> inputs = selection.inputNames(active, info);
-    refuseUnsupportedTypes(selection, info, inputs);
-    var inputMapping = new InputMapping(element, selection);
-    var resultMapping = new ResultMapping(element, selection, info);
-    boolean byName = !inputMapping.mapsAny(inputs) && !resultMapping.mapsAny();
-    if (byName) {
-      Ivy.log().warn(Logs.BY_NAME.formatted(element.name(), selection.described()));
-    }
-    var input = byName ? NameMapping.input(inputs, data, selection.described(), element.name())
-        : inputMapping.read(inputs, info.inputTypes(), data);
-    EvaluateResponse response = Evaluator.evaluate(client, store, active, request(selection, input));
-    if (data.type() != null) {
-      var results = selectedResults(response, selection);
-      if (byName) {
-        NameMapping.results(results, data);
-      } else {
-        resultMapping.write(results, data);
-      }
-    }
-    rememberVersion(selection.model(), response.version());
-  }
-
-  /** A changed .dmn file of the project is stored as a new version before it is evaluated. */
-  private static void registerProjectFile(RuleEngineClient client, VersionStore store, String model) {
-    ProjectDmnFiles.find(Project.current(), model).map(ProjectDmnFiles::load)
-        .ifPresent(dmn -> ModelDeployer.ensureRegistered(client, store, model, dmn));
-  }
-
-  private static EvaluateRequest request(RuleSelection selection, Map<String, Object> input) {
-    return EvaluateRequest.builder().decision(selection.decision()).input(input).build();
-  }
-
-  /**
-   * A model is checked when it is stored. A version that was stored before that, or without it, is refused here: the
-   * inputs the selection needs and the results it gives are of the supported types.
-   */
-  private void refuseUnsupportedTypes(RuleSelection selection, DmnModelInfo info, List<String> inputs) {
-    List<String> findings = UnsupportedTypes.of(info, inputs, selection.decisions(info));
-    if (!findings.isEmpty()) {
-      String summary = UnsupportedTypes.summary(StringUtils.capitalize(selection.described()), findings);
-      throw RuleErrors.mapping(Errors.UNSUPPORTED.formatted(summary, element.name()));
-    }
-  }
-
-  /** @return the results of the evaluated decisions by their names: only the selected one, or all of the model */
-  private static Map<String, Object> selectedResults(EvaluateResponse response, RuleSelection selection) {
-    if (selection.decision() == null) {
-      return response.results();
-    }
-    var results = new LinkedHashMap<String, Object>();
-    results.put(selection.decision(), response.results().get(selection.decision()));
-    return results;
-  }
-
-  private static DmnModelInfo describe(VersionStore store, ModelVersion version) {
-    DmnModelInfo info = store.describe(version);
-    if (info == null) {
-      throw new IllegalArgumentException(Errors.UNREADABLE.formatted(version.version(), version.model()));
-    }
-    return info;
-  }
-
-  /** Traceability: the case remembers which version of the model made the decision. */
-  private static void rememberVersion(String model, int version) {
     try {
-      var wfCase = Ivy.wfCase();
-      if (wfCase != null) {
-        wfCase.customFields().stringField(VERSION_FIELD_PREFIX + model).set(String.valueOf(version));
+      var results = call.evaluate(ObjectMapping.read(source, call.inputs(), call.info().inputTypes()));
+      Object target = resultType != null ? ObjectMapping.newInstance(resultType) : resultObject(source);
+      var written = ObjectMapping.write(target, results, call::columns);
+      if (written.isEmpty()) {
+        Ivy.log().warn(Logs.NOTHING_WRITTEN.formatted(element.name(), call.selection().described(),
+            target.getClass().getSimpleName()));
       }
-    } catch (RuntimeException ex) {
-      Ivy.log().debug(Logs.VERSION_NOT_REMEMBERED.formatted(version, model, ex.getMessage()));
+      if (resultType != null) {
+        element.assign(Conf.RESULT_MAPPING, target);
+      }
+    } catch (IllegalArgumentException ex) {
+      throw RuleErrors.mapping(Errors.MAPPING.formatted(element.name(), ex.getMessage()), ex);
+    }
+  }
+
+  /** @return the object whose fields the results fill: the one of Map result to, or the input object */
+  private Object resultObject(Object source) {
+    if (element.mapping(Conf.RESULT_MAPPING) == null) {
+      return source;
+    }
+    Object target = element.evaluate(Conf.RESULT_MAPPING, null, Object.class);
+    if (target == null) {
+      throw RuleErrors.mapping(Errors.NO_OBJECT.formatted(element.name(), element.mapping(Conf.RESULT_MAPPING)));
+    }
+    return target;
+  }
+
+  /** A process of rule-engine-poc: a key per input and result, or the fields found by name in the process data. */
+  private void evaluateWithProcessData(DecisionCall call, ProcessData data) {
+    var selection = call.selection();
+    var inputMapping = new InputMapping(element, selection);
+    var resultMapping = new ResultMapping(element, selection, call.info());
+    boolean byName = !inputMapping.mapsAny(call.inputs()) && !resultMapping.mapsAny();
+    if (byName) {
+      Ivy.log().debug(Logs.BY_NAME.formatted(element.name(), selection.described()));
+    }
+    var input = byName ? NameMapping.input(call.inputs(), data, selection.described(), element.name())
+        : inputMapping.read(call.inputs(), call.info().inputTypes(), data);
+    var results = call.evaluate(input);
+    if (data.type() == null) {
+      return;
+    }
+    if (byName) {
+      NameMapping.results(results, data);
+    } else {
+      resultMapping.write(results, data);
     }
   }
 }

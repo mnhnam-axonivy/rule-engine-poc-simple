@@ -16,7 +16,7 @@ final class NameMapping {
 
   private interface Errors {
     String UNMAPPED = "No process data field found for the input(s) %s %s. The process data needs a field named like "
-        + "each input, e.g. in.%s, or map the inputs in the Business Rule Task '%s'.";
+        + "each input, e.g. in.%s, or the Business Rule Task '%s' reads them from an object: Read inputs from.";
   }
 
   private NameMapping() {}

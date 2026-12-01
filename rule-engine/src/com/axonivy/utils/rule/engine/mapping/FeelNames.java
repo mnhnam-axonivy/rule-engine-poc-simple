@@ -3,8 +3,8 @@ package com.axonivy.utils.rule.engine.mapping;
 import java.util.Set;
 
 /**
- * The way back from the name of a DMN input or result to the field it was named after. New DMN Rule of the Designer
- * names an input like its field; a field named like a word of FEEL gets a suffix there.
+ * The way back from the name of a DMN input or result to the field it was named after. An input named like its field
+ * keeps the name; a field named like a word of FEEL gets a suffix in the model.
  */
 public final class FeelNames {
 

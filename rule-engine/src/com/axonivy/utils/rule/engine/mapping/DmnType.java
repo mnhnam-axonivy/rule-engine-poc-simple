@@ -22,8 +22,7 @@ import java.util.Set;
  * <p>Every other type is refused: a date, a time, a duration, an enum, a data class, a list, and an input or result
  * of a model that declares no type or <code>Any</code>. The checks are in
  * {@link ValueConverter} (the values of a Business Rule Task) and in
- * {@link com.axonivy.utils.rule.engine.dmn.UnsupportedTypes} (the types a model declares). New DMN Rule of the Designer
- * offers the fields of the same types: its table in vscode-designer follows this one.</p>
+ * {@link com.axonivy.utils.rule.engine.dmn.UnsupportedTypes} (the types a model declares).</p>
  */
 public enum DmnType {
 
