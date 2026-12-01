@@ -89,6 +89,7 @@ Designer serves it too. To upgrade, put the file of the new release (`npm pack
 | Command | What runs |
 | --- | --- |
 | `mvn verify` | The tests of the connector (versions and their life cycle in the file area, the callable `RuleEngine/Decide`, evaluation of a version, Portal bridge, bundled editor) with a mocked DMN engine. No Docker. |
+| `mvn verify -Pcontainer.test -pl rule-engine-test -am` | `RuleEngineContainerTest`: the demo invoice and the test processes against the real DMN engine in a container (Testcontainers pulls the image), including a rule changed and an input added as in the Portal. If Testcontainers times out waiting for the container (seen with Rancher Desktop), set `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1`. |
 
 A Maven build rewrites the `target` folders of the projects that a running Designer uses: stop the engine of the
 Designer first, or it redeploys the application.

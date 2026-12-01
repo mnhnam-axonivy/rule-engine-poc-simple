@@ -12,6 +12,10 @@
   <artifactId>rule-engine-test</artifactId>
   <version>14.0.1-SNAPSHOT</version>
   <packaging>iar</packaging>
+  <properties>
+    <!-- DMN engine image for the container tests -->
+    <rule.engine.image>apache/incubator-kie-kogito-jit-runner:10.2.0</rule.engine.image>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>com.axonivy.ivy.api</groupId>
@@ -37,6 +41,12 @@
       <artifactId>rule-engine-editor</artifactId>
       <version>${project.version}</version>
       <type>iar</type>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers</artifactId>
+      <version>2.0.5</version>
+      <scope>test</scope>
     </dependency>
   </dependencies>
   <repositories>
@@ -66,6 +76,56 @@
         <artifactId>project-build-plugin</artifactId>
         <version>14.0.3-SNAPSHOT</version>
       </plugin>
+      <plugin>
+        <!-- mvn test runs the tests that need no container. A mock stands in for the DMN engine. -->
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>**/*ContainerTest.java</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
+  <profiles>
+    <profile>
+      <!-- mvn verify -Pcontainer.test runs the *ContainerTest classes against the real DMN engine in Docker -->
+      <id>container.test</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <skip>true</skip>
+            </configuration>
+          </plugin>
+          <plugin>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>integration-test</id>
+                <goals>
+                  <goal>integration-test</goal>
+                </goals>
+              </execution>
+              <execution>
+                <id>verify</id>
+                <goals>
+                  <goal>verify</goal>
+                </goals>
+              </execution>
+            </executions>
+            <configuration>
+              <includes>
+                <include>**/*ContainerTest.java</include>
+              </includes>
+              <systemPropertyVariables>
+                <rule.engine.image>${rule.engine.image}</rule.engine.image>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
