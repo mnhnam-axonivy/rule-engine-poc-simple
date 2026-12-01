@@ -1,0 +1,183 @@
+package com.axonivy.utils.rule.engine.test.mock;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
+
+import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
+
+import ch.ivyteam.ivy.environment.Ivy;
+import io.swagger.v3.oas.annotations.Hidden;
+import jakarta.annotation.security.PermitAll;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Stand-in for the DMN engine container, served by this project as a REST service. The connector calls it over HTTP
+ * just like the Apache KIE JIT runner, so the tests need no container. Set the variable <code>RuleEngine.Url</code>
+ * to {@link #url()}.
+ * <p>Like the JIT runner, it is stateless: every call sends the DMN file. Unless a test sets other answers, it accepts
+ * every model and every decision succeeds with a null result.</p>
+ */
+@Path(MockDmnEngine.PATH)
+@PermitAll // the connector calls without an Ivy session
+@Hidden // not part of the API of this application
+@SuppressWarnings("all")
+public class MockDmnEngine {
+
+  public static final String PATH = "dmnMock";
+  private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final String SUCCEEDED = "SUCCEEDED";
+  private static final String FAILED = "FAILED";
+  private static final int OK = 200;
+  private static final int BAD_REQUEST = 400;
+
+  /** @param input the context of an evaluation, null for a check */
+  public record Call(String operation, String dmn, JsonNode input) {}
+
+  private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
+  private static volatile Function<Call, String> evaluate;
+  private static volatile Function<Call, String> validate;
+
+  /** @return the URL of the stand-in, for the variable RuleEngine.Url */
+  public static String url() {
+    return Ivy.rest().client("mockDmnEngine").getUri().toASCIIString();
+  }
+
+  /** Restores the default answers and forgets the recorded calls. */
+  public static void reset() {
+    CALLS.clear();
+    evaluate = call -> everyDecisionSucceeds(call.dmn());
+    validate = call -> "[]";
+  }
+
+  /**
+   * @param handler returns the result JSON, see {@link #results(String)} and {@link #failed}. For another HTTP
+   *        answer, it calls {@link #answer(int, String, String)}.
+   */
+  public static void onEvaluate(Function<Call, String> handler) {
+    evaluate = handler;
+  }
+
+  /** @param handler returns the findings JSON, see {@link #findings(String...)} */
+  public static void onValidate(Function<Call, String> handler) {
+    validate = handler;
+  }
+
+  public static List<Call> calls() {
+    return List.copyOf(CALLS);
+  }
+
+  public static List<Call> calls(String operation) {
+    return CALLS.stream().filter(call -> call.operation().equals(operation)).toList();
+  }
+
+  /** @param resultsJson each decision's result by decision name, e.g. <code>{"discount":15}</code> */
+  public static String results(String resultsJson) {
+    var answer = MAPPER.createObjectNode();
+    ArrayNode decisions = answer.putArray("decisionResults");
+    MAPPER.readTree(resultsJson).properties().forEach(entry -> decision(decisions, entry.getKey(), SUCCEEDED)
+        .set("result", entry.getValue()));
+    answer.putArray("messages");
+    return MAPPER.writeValueAsString(answer);
+  }
+
+  /** The decision fails with this error, as for a missing input. */
+  public static String failed(String decision, String error) {
+    var answer = MAPPER.createObjectNode();
+    var failed = decision(answer.putArray("decisionResults"), decision, FAILED);
+    failed.putNull("result");
+    finding(failed.putArray("messages"), "ERROR", error);
+    finding(answer.putArray("messages"), "ERROR", error);
+    return MAPPER.writeValueAsString(answer);
+  }
+
+  /** The answer of a check that finds these errors. */
+  public static String findings(String... errors) {
+    var answer = MAPPER.createArrayNode();
+    for (String error : errors) {
+      finding(answer, "ERROR", error);
+    }
+    return MAPPER.writeValueAsString(answer);
+  }
+
+  /** HTTP 400 with the DMN engine's message, as the JIT runner answers for a file it cannot read. */
+  public static String unreadable(String message) {
+    return answer(BAD_REQUEST, MediaType.TEXT_PLAIN, message);
+  }
+
+  /** Answers with a status other than 200, e.g. 502 from a proxy in front of the engine. It always throws. */
+  public static String answer(int status, String type, String body) {
+    throw new WebApplicationException(Response.status(status).type(type).entity(body).build());
+  }
+
+  @GET
+  @Path("q/health/ready")
+  @Produces(MediaType.APPLICATION_JSON)
+  public Response ready() {
+    return json("{\"status\":\"UP\"}");
+  }
+
+  @POST
+  @Path("jitdmn/validate")
+  @Consumes(MediaType.APPLICATION_XML)
+  @Produces(MediaType.APPLICATION_JSON)
+  public Response validate(String dmn) {
+    var call = new Call("validate", dmn, null);
+    CALLS.add(call);
+    return json(validate.apply(call));
+  }
+
+  @POST
+  @Path("jitdmn/dmnresult")
+  @Consumes(MediaType.APPLICATION_JSON)
+  @Produces(MediaType.APPLICATION_JSON)
+  public Response evaluate(String body) {
+    JsonNode request = MAPPER.readTree(body);
+    var call = new Call("evaluate", request.get("model").asString(), request.get("context"));
+    CALLS.add(call);
+    return json(evaluate.apply(call));
+  }
+
+  private static Response json(String json) {
+    return Response.status(OK).type(MediaType.APPLICATION_JSON).entity(json).build();
+  }
+
+  private static String everyDecisionSucceeds(String dmn) {
+    DmnModelInfo info;
+    try {
+      info = DmnModelInfo.parse(dmn);
+    } catch (IllegalArgumentException ex) {
+      return unreadable(ex.getMessage());
+    }
+    var answer = MAPPER.createObjectNode();
+    ArrayNode decisions = answer.putArray("decisionResults");
+    info.decisions().forEach(decision -> decision(decisions, decision.name(), SUCCEEDED).putNull("result"));
+    answer.putArray("messages");
+    return MAPPER.writeValueAsString(answer);
+  }
+
+  private static ObjectNode decision(ArrayNode decisions, String name, String status) {
+    var decision = decisions.addObject();
+    decision.put("decisionName", name);
+    decision.put("evaluationStatus", status);
+    decision.putArray("messages");
+    return decision;
+  }
+
+  private static void finding(ArrayNode findings, String severity, String message) {
+    var finding = findings.addObject();
+    finding.put("severity", severity);
+    finding.put("message", message);
+  }
+}

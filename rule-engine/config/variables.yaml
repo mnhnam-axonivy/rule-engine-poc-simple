@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/variables.json
+Variables:
+  RuleEngine:
+    # URL of the DMN engine container (Apache KIE JIT runner). It has no authentication,
+    # so make sure only this engine can reach it.
+    Url: http://localhost:8090
+    # Seconds to wait for a decision result before raising the BPMN error rule:engine:timeout.
+    # Applies to every decision of the application.
+    TimeoutSeconds: "10"
+    # Seconds to wait for a connection to the DMN engine.
+    ConnectTimeoutSeconds: "5"
+    # "true": evaluating a decision stores the project's .dmn file as a version in the application's file area,
+    # if the file is new or has changed. "false": you manage the versions yourself (API or Rules UI).
+    AutoDeploy: "true"
+    # "true" logs every request to the DMN engine and its response.
+    LogRequests: "false"

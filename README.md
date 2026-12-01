@@ -31,6 +31,27 @@ DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and against the real container. |
 | [portal](portal), [portal-components](portal-components) | Axon Ivy Portal 14.0.1.2, built from source. Build it with `mvn install -f portal-components` and `mvn verify -f portal`. |
 
+## Run it
+
+The DMN engine is the image `apache/incubator-kie-kogito-jit-runner` of Apache KIE, the same release as the DMN
+editor of the connector:
+
+```bash
+docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless-stopped \
+       apache/incubator-kie-kogito-jit-runner:10.2.0
+```
+
+| Part | What it does |
+| --- | --- |
+| `-p 127.0.0.1:8090:8080` | The engine on `http://localhost:8090`, the default of `RuleEngine.Url`, reachable from this host only. It has no authentication: run it where only the Ivy Engine reaches it. Another port: `-p 127.0.0.1:8091:8080`, and set `RuleEngine.Url` to it. |
+| `--restart unless-stopped` | Starts the engine again with Docker, unless you stopped it. |
+
+| To | Run |
+| --- | --- |
+| Stop it, start it again | `docker stop axonivy-rule-engine`, `docker start axonivy-rule-engine` |
+| See why it does not start | `docker logs axonivy-rule-engine` |
+| Use a new image | `docker rm -f axonivy-rule-engine`, then `docker run` as above. Nothing is lost: the container keeps nothing. |
+
 ## Build and test
 
 Java 25 and Maven. The Ivy modules are built with the project-build-plugin, which runs the tests in an Ivy engine.
@@ -49,10 +70,33 @@ Everything is under `com.axonivy.utils.rule.engine`.
 
 | Package | Content |
 | --- | --- |
+| (root) | `RuleEngine`, the Java API; `RuleEngineConfig` |
+| `engine` | The DMN engine container: `RuleEngineClient` over REST, its result (`DmnResult`), findings and exceptions; in `internal` the JSON of the JIT runner and the parts of the REST client |
 | `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
+| `utils` | `JsonUtils`, `IvyVar` |
+
+## How the REST client is built
+
+The connector calls the DMN engine in Java, with JAX-RS on the REST client of Axon Ivy:
+
+- `engine.RuleEngineClient`, built by `RuleEngine.client()` from the variables (`baseUrl`, timeouts,
+  `logRequests`): `validate(dmn)`, `evaluate(dmn, input)` and `isReady()`. Each method is one JAX-RS call on the REST
+  client `ruleEngine` of rest-clients.yaml (`Ivy.rest().client`), so the calls appear in the tracing of the engine,
+  and rest-clients.yaml is the place for TLS settings. Failures become exceptions for unreachable, timeout and error
+  answers (`engine.internal.ExceptionMapper`); a model the engine cannot read is `INVALID_MODEL`.
+- `engine.internal.JitDmn` holds the JSON of the JIT runner; `engine.DmnResult` is what the connector reads from it:
+  every decision with its result, status and findings.
+- `engine.internal.RuntimeUrlFeature`, registered on `ruleEngine`: sends each call to the base URL of the client
+  (the variable `RuleEngine.Url`) and keeps the path of the call. `RequestLogFilter` logs the calls when
+  `RuleEngine.LogRequests` is on.
+- Tests replace the DMN engine by `MockDmnEngine`, a REST service of the test project with the endpoints of the JIT
+  runner.
 
 ## Decisions taken in this implementation
 
+- **One Ivy connector, the DMN engine of Apache KIE.** `rule-engine` holds everything of ours: the versions, the
+  client, the mapping and the editor. The container is the JIT runner of Apache KIE as it is published; there is
+  no image to build and no code of ours in it.
 - **A `.dmn` file is written with the DMN editor**, e.g. the Apache KIE DMN editor for VS Code, and put into the
   folder `dmn` of the project. `RuleEngine/Decide` evaluates decisions of existing files.
 - **Model names**: the name of a model is the file name of the `.dmn` file.
