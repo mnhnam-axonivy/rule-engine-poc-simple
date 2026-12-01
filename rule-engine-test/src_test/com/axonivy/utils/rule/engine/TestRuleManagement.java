@@ -12,6 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
@@ -22,6 +23,7 @@ import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
+import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.process.call.SubProcessCallStartEvent;
 import ch.ivyteam.ivy.process.call.SubProcessCallStartParamCaller;
 import ch.ivyteam.ivy.process.call.SubProcessSearchFilter;
@@ -47,8 +49,9 @@ class TestRuleManagement {
       "ruleManagementRetire(String,Integer)");
 
   @BeforeEach
-  void setup() {
+  void setup(AppFixture fixture) {
     MockDmnEngine.reset();
+    fixture.var(Var.URL, MockDmnEngine.url());
     TestStore.clear();
   }
 
@@ -63,7 +66,18 @@ class TestRuleManagement {
   void info() {
     Map<String, Object> info = (Map<String, Object>) result(call("ruleManagementInfo()", Map.of()));
 
+    assertThat(info).containsEntry("runtimeUrl", MockDmnEngine.url()).containsEntry("reachable", true);
     assertThat((String) info.get("editorLink")).as("the start of the DMN editor dialog").endsWith("/editRule.ivp");
+  }
+
+  @Test
+  void anUnreachableDmnEngine_doesNotStopTheList(AppFixture fixture) {
+    TestStore.store("discount", "discount", "purchaseAmount");
+    fixture.var(Var.URL, "http://127.0.0.1:9");
+
+    assertThat((List<Map<String, Object>>) result(call("ruleManagementModels()", Map.of())))
+        .extracting(model -> model.get("name")).contains("discount");
+    assertThat((Map<String, Object>) result(call("ruleManagementInfo()", Map.of()))).containsEntry("reachable", false);
   }
 
   @Test

@@ -11,9 +11,11 @@ import ch.ivyteam.ivy.bpm.error.BpmError;
  */
 public final class RuleErrors {
 
+  /** The DMN engine cannot be reached: container down, wrong URL or network problem. */
+  public static final String UNREACHABLE = "rule:engine:unreachable";
   /** The DMN engine did not answer within the timeout. */
   public static final String TIMEOUT = "rule:engine:timeout";
-  /** The call was refused or failed: unknown model or decision, invalid DMN file or a failed evaluation. */
+  /** The call was refused: unknown model or decision, invalid DMN file or a failed evaluation. */
   public static final String DMN = "rule:engine:dmn";
   /** The element is not configured completely or process data cannot be mapped to the decision. */
   public static final String MAPPING = "rule:engine:mapping";
@@ -52,7 +54,11 @@ public final class RuleErrors {
     return error.build();
   }
 
+  /** A call that got no answer, e.g. a container that is down or a failed connection, is unreachable. */
   private static String code(RuleEngineException ex) {
-    return ex instanceof RuleEngineTimeoutException ? TIMEOUT : DMN;
+    if (ex instanceof RuleEngineTimeoutException) {
+      return TIMEOUT;
+    }
+    return ex instanceof RuleEngineApiException ? DMN : UNREACHABLE;
   }
 }

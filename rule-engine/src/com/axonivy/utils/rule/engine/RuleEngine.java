@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
-import com.axonivy.utils.rule.engine.engine.DmnEngine;
 import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
 import com.axonivy.utils.rule.engine.evaluation.Evaluator;
 import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateRequest;
@@ -26,8 +25,9 @@ import ch.ivyteam.ivy.application.project.Project;
 /**
  * Java API of the Axon Ivy Rules Engine: evaluate decisions and manage the versions of DMN models.
  * <p>This is the API for a Rules UI. The versions are stored in the file area of the application, see
- * {@link VersionStore}. Decisions are evaluated by the DMN engine of the Kogito JIT executor, in this JVM, see
- * {@link RuleEngineClient}. A change is live as soon as the call returns.</p>
+ * {@link VersionStore}. Decisions are evaluated by the DMN engine container, the JIT runner of Apache KIE, that is
+ * configured in the variables <code>RuleEngine.*</code>, see {@link RuleEngineClient}. A change is live as soon as the
+ * call returns.</p>
  *
  * <pre><code>
  * // a business user changed a rule in the editor of the Portal
@@ -42,24 +42,26 @@ public final class RuleEngine {
 
   private interface Errors {
     String UNWRITABLE = "Cannot write %s";
+    String NOT_CONFIGURED = "The URL of the DMN engine is not configured. Set the variable %s.";
   }
-
-  private static volatile DmnEngine engine;
 
   private RuleEngine() {}
 
-  /** @return a client of the DMN engine, with the timeout of the variable <code>RuleEngine.TimeoutSeconds</code> */
+  /** @return a client of the DMN engine container, configured by the variables <code>RuleEngine.*</code> */
   public static RuleEngineClient client() {
     return client(RuleEngineConfig.fromVariables());
   }
 
   public static RuleEngineClient client(RuleEngineConfig config) {
-    return RuleEngineClient.builder().engine(engine).timeout(config.timeout()).build();
-  }
-
-  /** Replaces the DMN engine of {@link #client()}, e.g. by a stand-in in tests; null for the default one. */
-  public static void engine(DmnEngine replacement) {
-    engine = replacement;
+    if (config.url().isBlank()) {
+      throw new IllegalStateException(Errors.NOT_CONFIGURED.formatted(RuleEngineConfig.Var.URL));
+    }
+    return RuleEngineClient.builder()
+        .baseUrl(config.url())
+        .connectTimeout(config.connectTimeout())
+        .readTimeout(config.timeout())
+        .logRequests(config.logRequests())
+        .build();
   }
 
   /**
@@ -90,8 +92,8 @@ public final class RuleEngine {
    * @param resultType the class of a new object for the results, with a public constructor without parameters; null:
    *        the results go into the input object
    * @return the object with the results
-   * @throws ch.ivyteam.ivy.bpm.error.BpmError rule:engine:mapping, rule:engine:dmn or rule:engine:timeout, as the
-   *         Business Rule Task throws them
+   * @throws ch.ivyteam.ivy.bpm.error.BpmError rule:engine:mapping, rule:engine:dmn, rule:engine:timeout or
+   *         rule:engine:unreachable, as the Business Rule Task throws them
    */
   public static Object decide(String decision, Object input, Class<?> resultType) {
     return ObjectDecision.decide(decision, input, resultType);

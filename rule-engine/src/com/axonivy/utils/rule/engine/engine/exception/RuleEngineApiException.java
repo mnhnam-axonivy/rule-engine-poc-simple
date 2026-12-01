@@ -26,6 +26,8 @@ public class RuleEngineApiException extends RuleEngineException {
   public static final String FIELDS_CHANGED = "FIELDS_CHANGED";
   /** A model has an input or a result of a type that is not supported, so it is not stored. */
   public static final String UNSUPPORTED_TYPE = "UNSUPPORTED_TYPE";
+  /** The DMN engine container refused the call: HTTP 401 or 403. */
+  public static final String UNAUTHORIZED = "UNAUTHORIZED";
   public static final String UNKNOWN = "UNKNOWN";
 
   /** Unprocessable Content: the request was understood, its evaluation failed. {@link Status} has no constant for it. */

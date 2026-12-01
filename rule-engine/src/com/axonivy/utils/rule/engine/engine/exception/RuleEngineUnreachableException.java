@@ -1,0 +1,13 @@
+package com.axonivy.utils.rule.engine.engine.exception;
+
+/**
+ * The DMN engine cannot be reached: wrong URL, container down or network problem.
+ */
+public class RuleEngineUnreachableException extends RuleEngineException {
+
+  private static final long serialVersionUID = 1L;
+
+  public RuleEngineUnreachableException(String message, Throwable cause) {
+    super(message, cause);
+  }
+}

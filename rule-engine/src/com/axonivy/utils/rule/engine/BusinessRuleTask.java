@@ -18,9 +18,10 @@ import ch.ivyteam.ivy.process.program.ui.ProgramUiBuilder;
 
 /**
  * Business Rule Task: evaluates a DMN decision with process data, without code.
- * <p>The decision is evaluated by the DMN engine of the Kogito JIT executor, in this JVM. Each input reads the
- * process data chosen in the mapping, each result fills the field chosen there. An input without process data raises
- * a BPMN error, a result without a field is not written. DMN errors and timeouts raise BPMN errors.</p>
+ * <p>The decision is evaluated by the DMN engine container of the Axon Ivy Rules Engine. Each input reads the field
+ * with its name of the object the mask names, each result fills the field with its name, as Smart Workflow maps the
+ * result of an agent. An input without a field raises a BPMN error, a result without a field is not written. DMN
+ * engine not reachable, DMN errors and timeouts raise BPMN errors.</p>
  */
 public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, ProgramIconDecorator {
 
@@ -56,14 +57,14 @@ public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, Progr
 
   /**
    * On project start, e.g. after a deployment: the .dmn files of the project are stored as versions.
-   * If they cannot be stored now, they are stored with the first evaluation.
+   * If the DMN engine is not reachable now to check them, they are stored with the first evaluation.
    */
   @Override
   public void start() {
     try {
       Project project = Project.current();
       var config = RuleEngineConfig.fromVariables();
-      if (project == null || !config.autoDeploy()) {
+      if (project == null || !config.autoDeploy() || config.url().isBlank()) {
         return;
       }
       ModelDeployer.deployAll(project, RuleEngine.client(config), VersionStore.current());

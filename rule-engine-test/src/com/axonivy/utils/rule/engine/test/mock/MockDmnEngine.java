@@ -1,63 +1,70 @@
 package com.axonivy.utils.rule.engine.test.mock;
 
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
-import com.axonivy.utils.rule.engine.RuleEngine;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
-import com.axonivy.utils.rule.engine.engine.DmnEngine;
-import com.axonivy.utils.rule.engine.engine.DmnResult;
-import com.axonivy.utils.rule.engine.engine.entity.Message;
-import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.DeserializationFeature;
+import ch.ivyteam.ivy.environment.Ivy;
+import io.swagger.v3.oas.annotations.Hidden;
+import jakarta.annotation.security.PermitAll;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Stand-in for the DMN engine, answering in the JSON of the Kogito JIT executor. Like the engine, it keeps nothing:
- * every call carries the DMN file. Unless a test says otherwise, it accepts every model, and every decision of a model
- * succeeds without a result.
+ * Stand-in for the DMN engine container, served by this project as a REST service: the client of the connector calls
+ * it over HTTP as it calls the JIT runner of Apache KIE, so the tests need no container. Set the variable
+ * <code>RuleEngine.Url</code> to {@link #url()}.
+ * <p>Like the JIT runner, it keeps nothing: every call carries the DMN file. Unless a test says otherwise, it accepts
+ * every model, and every decision of a model succeeds without a result.</p>
  */
-public class MockDmnEngine implements DmnEngine {
+@Path(MockDmnEngine.PATH)
+@PermitAll // the connector calls without an Ivy session
+@Hidden // not part of the API of this application
+@SuppressWarnings("all")
+public class MockDmnEngine {
 
-  private static final MockDmnEngine INSTANCE = new MockDmnEngine();
-  private static final ObjectMapper MAPPER = JsonMapper.builder()
-      .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-      .configure(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, true)
-      .build();
+  public static final String PATH = "dmnMock";
+  private static final ObjectMapper MAPPER = new ObjectMapper();
   private static final String SUCCEEDED = "SUCCEEDED";
   private static final String FAILED = "FAILED";
-  private static final String UNREADABLE_MODEL = "The DMN engine cannot read the model: %s";
+  private static final int OK = 200;
+  private static final int BAD_REQUEST = 400;
 
   /** @param input the context of an evaluation, null for a check */
   public record Call(String operation, String dmn, JsonNode input) {}
-
-  private record Result(List<Decision> decisionResults, List<Finding> messages) {}
-
-  private record Decision(String decisionName, Object result, List<Finding> messages, String evaluationStatus) {}
-
-  private record Finding(String severity, String message, String messageType, String sourceId) {}
 
   private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
   private static volatile Function<Call, String> evaluate;
   private static volatile Function<Call, String> validate;
 
-  /** Puts the stand-in in place of the DMN engine, with its default answers and without calls. */
+  /** @return the URL of the stand-in, for the variable RuleEngine.Url */
+  public static String url() {
+    return Ivy.rest().client("mockDmnEngine").getUri().toASCIIString();
+  }
+
+  /** Back to the default answers, without calls. */
   public static void reset() {
     CALLS.clear();
     evaluate = call -> everyDecisionSucceeds(call.dmn());
     validate = call -> "[]";
-    RuleEngine.engine(INSTANCE);
   }
 
-  /** @param handler answers with the JSON of the result, see {@link #results(String)} and {@link #failed} */
+  /**
+   * @param handler answers with the JSON of the result, see {@link #results(String)} and {@link #failed}; or with
+   *        another HTTP answer, see {@link #answer(int, String, String)}
+   */
   public static void onEvaluate(Function<Call, String> handler) {
     evaluate = handler;
   }
@@ -104,28 +111,46 @@ public class MockDmnEngine implements DmnEngine {
     return MAPPER.writeValueAsString(answer);
   }
 
-  /** What the engine does with a file it cannot read. */
+  /** What the JIT runner answers for a file it cannot read: HTTP 400 with the message of the DMN engine. */
   public static String unreadable(String message) {
-    throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_MODEL, UNREADABLE_MODEL.formatted(message));
+    return answer(BAD_REQUEST, MediaType.TEXT_PLAIN, message);
   }
 
-  @Override
-  public List<Message> validate(String dmn) {
+  /** Answers with another status than 200, e.g. 502 of a proxy in front of the engine. It never returns. */
+  public static String answer(int status, String type, String body) {
+    throw new WebApplicationException(Response.status(status).type(type).entity(body).build());
+  }
+
+  @GET
+  @Path("q/health/ready")
+  @Produces(MediaType.APPLICATION_JSON)
+  public Response ready() {
+    return json("{\"status\":\"UP\"}");
+  }
+
+  @POST
+  @Path("jitdmn/validate")
+  @Consumes(MediaType.APPLICATION_XML)
+  @Produces(MediaType.APPLICATION_JSON)
+  public Response validate(String dmn) {
     var call = new Call("validate", dmn, null);
     CALLS.add(call);
-    return messages(MAPPER.readValue(validate.apply(call), new TypeReference<List<Finding>>() {}));
+    return json(validate.apply(call));
   }
 
-  @Override
-  public DmnResult evaluate(String dmn, Map<String, Object> input) {
-    var call = new Call("evaluate", dmn, MAPPER.readTree(MAPPER.writeValueAsString(input)));
+  @POST
+  @Path("jitdmn/dmnresult")
+  @Consumes(MediaType.APPLICATION_JSON)
+  @Produces(MediaType.APPLICATION_JSON)
+  public Response evaluate(String body) {
+    JsonNode request = MAPPER.readTree(body);
+    var call = new Call("evaluate", request.get("model").asString(), request.get("context"));
     CALLS.add(call);
-    var result = MAPPER.readValue(evaluate.apply(call), Result.class);
-    var decisions = listOf(result.decisionResults()).stream()
-        .map(decision -> new DmnResult.Decision(decision.decisionName(), decision.result(),
-            decision.evaluationStatus(), messages(decision.messages())))
-        .toList();
-    return new DmnResult(decisions, messages(result.messages()));
+    return json(evaluate.apply(call));
+  }
+
+  private static Response json(String json) {
+    return Response.status(OK).type(MediaType.APPLICATION_JSON).entity(json).build();
   }
 
   private static String everyDecisionSucceeds(String dmn) {
@@ -154,16 +179,5 @@ public class MockDmnEngine implements DmnEngine {
     var finding = findings.addObject();
     finding.put("severity", severity);
     finding.put("message", message);
-  }
-
-  private static List<Message> messages(List<Finding> findings) {
-    return listOf(findings).stream()
-        .map(finding -> new Message(finding.severity() == null ? Message.ERROR : finding.severity(),
-            finding.message(), finding.messageType(), finding.sourceId()))
-        .toList();
-  }
-
-  private static <T> List<T> listOf(List<T> list) {
-    return list == null ? List.of() : list;
   }
 }

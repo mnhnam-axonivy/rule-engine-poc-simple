@@ -42,6 +42,8 @@ public class RuleManagementBean implements Serializable {
   private static final String CMS = "/ch.ivy.addon.portalkit.ui.jsf/components/RuleManagement/";
   private static final int MAX_FINDINGS = 12;
 
+  private String runtimeUrl;
+  private boolean reachable;
   private String editorLink;
   private String loadProblem;
   private List<RuleModel> models = new ArrayList<>();
@@ -58,7 +60,7 @@ public class RuleManagementBean implements Serializable {
     load();
   }
 
-  /** Reads the models again. */
+  /** Reads the state of the DMN engine and the models again. */
   public void refresh() {
     load();
   }
@@ -68,6 +70,8 @@ public class RuleManagementBean implements Serializable {
       return;
     }
     RuleEngineAnswer info = RuleEngineBridge.info();
+    runtimeUrl = info.isOk() ? (String) info.map().get("runtimeUrl") : null;
+    reachable = info.isOk() && Boolean.TRUE.equals(info.map().get("reachable"));
     editorLink = info.isOk() ? (String) info.map().get("editorLink") : null;
     RuleEngineAnswer answer = RuleEngineBridge.models();
     if (answer.isOk()) {
@@ -75,7 +79,7 @@ public class RuleManagementBean implements Serializable {
       loadProblem = null;
     } else {
       models = List.of();
-      loadProblem = answer.error().message();
+      loadProblem = describe(answer.error());
     }
     filteredModels = null;
   }
@@ -219,6 +223,10 @@ public class RuleManagementBean implements Serializable {
     }
   }
 
+  public boolean isNotConfigured() {
+    return StringUtils.isBlank(runtimeUrl);
+  }
+
   // ── helpers ───────────────────────────────────────────────────────────────────
 
   /** Admin Settings are for administrators; the bean checks it again, the tab is not the only way in. */
@@ -235,9 +243,19 @@ public class RuleManagementBean implements Serializable {
     return Ivy.session().getSessionUserName();
   }
 
+  private String describe(RuleEngineError error) {
+    if (RuleEngineError.NOT_CONFIGURED.equals(error.code())) {
+      return cms("Messages/NotConfigured");
+    }
+    if (error.isConnectionProblem()) {
+      return cms("Messages/Unreachable", StringUtils.defaultString(runtimeUrl));
+    }
+    return error.message();
+  }
+
   private void error(RuleEngineError error) {
     var context = FacesContext.getCurrentInstance();
-    context.addMessage(null, FacesMessageUtils.sanitizedMessage(FacesMessage.SEVERITY_ERROR, error.message(), null));
+    context.addMessage(null, FacesMessageUtils.sanitizedMessage(FacesMessage.SEVERITY_ERROR, describe(error), null));
     List<String> details = error.details();
     details.stream().limit(MAX_FINDINGS).forEach(finding -> context.addMessage(null,
         FacesMessageUtils.sanitizedMessage(FacesMessage.SEVERITY_WARN, finding, null)));
@@ -257,6 +275,14 @@ public class RuleManagementBean implements Serializable {
   }
 
   // ── getters and setters ───────────────────────────────────────────────────────
+
+  public String getRuntimeUrl() {
+    return runtimeUrl;
+  }
+
+  public boolean isReachable() {
+    return reachable;
+  }
 
 
   public String getLoadProblem() {

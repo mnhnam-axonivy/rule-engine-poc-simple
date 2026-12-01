@@ -12,6 +12,7 @@ import java.util.TreeMap;
 import org.apache.commons.lang3.StringUtils;
 
 import com.axonivy.utils.rule.engine.RuleEngine;
+import com.axonivy.utils.rule.engine.RuleEngineConfig;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.FieldChanges;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
@@ -44,7 +45,7 @@ import ch.ivyteam.ivy.environment.Ivy;
  * editorLink.</p>
  *
  * <p>Every call answers with a <code>result</code> and an <code>error</code>. On success the error is null.
- * Otherwise it is a map with <code>code</code> (TIMEOUT, an error code such as
+ * Otherwise it is a map with <code>code</code> (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
  * INVALID_MODEL, UNSUPPORTED_TYPE, MODEL_NOT_FOUND, INVALID_STATE or FIELDS_CHANGED, or FAILED), <code>message</code>
  * and <code>details</code> (the findings of the DMN engine, the types that are not supported, or the changed fields,
  * as text).</p>
@@ -63,7 +64,9 @@ public final class RuleManagement {
   /** The process start of the DMN editor dialog: process/RuleEditor.p.json of the project rule-engine-editor */
   public static final String EDITOR_START = "editRule(String,Number)";
 
+  public static final String UNREACHABLE = "UNREACHABLE";
   public static final String TIMEOUT = "TIMEOUT";
+  public static final String NOT_CONFIGURED = "NOT_CONFIGURED";
   public static final String FAILED = "FAILED";
 
   private interface Errors {
@@ -78,17 +81,27 @@ public final class RuleManagement {
 
   private interface Logs {
     String NO_EDITOR_LINK = "Rule management: no link to the DMN editor";
+    String NOT_READY = "Rule management: the DMN engine is not ready";
     String UNLISTABLE_FILES = "Rule management: cannot list the .dmn files of the projects";
   }
 
   private RuleManagement() {}
 
   /**
-   * @return editorLink: the link of the DMN editor dialog, to which the parameters model and version (optional) are
-   *         added; null if the project rule-engine-editor is not deployed
+   * @return runtimeUrl (of the DMN engine), reachable and editorLink: the link of the DMN editor dialog, to which the
+   *         parameters model and version (optional) are added; null if the project rule-engine-editor is not deployed
    */
   public static RuleManagementAnswer info() {
     var info = new LinkedHashMap<String, Object>();
+    var config = RuleEngineConfig.fromVariables();
+    info.put("runtimeUrl", config.url());
+    boolean reachable = false;
+    try {
+      reachable = !config.url().isBlank() && RuleEngine.client(config).isReady();
+    } catch (RuntimeException ex) {
+      Ivy.log().debug(Logs.NOT_READY, ex);
+    }
+    info.put("reachable", reachable);
     info.put("editorLink", editorLink());
     return new RuleManagementAnswer(info, null);
   }

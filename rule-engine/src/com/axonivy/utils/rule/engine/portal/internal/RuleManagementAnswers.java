@@ -9,11 +9,13 @@ import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.axonivy.utils.rule.engine.RuleEngineConfig;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.portal.RuleManagementAnswer;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
@@ -37,8 +39,11 @@ public final class RuleManagementAnswers {
       return failure(RuleManagement.TIMEOUT, ex.getMessage(), List.of());
     } catch (RuleEngineApiException ex) {
       return failure(ex.code(), ex.getMessage(), ex.details().stream().map(RuleManagementAnswers::text).toList());
+    } catch (RuleEngineUnreachableException ex) {
+      return failure(RuleManagement.UNREACHABLE, ex.getMessage(), List.of());
     } catch (IllegalStateException ex) {
-      return failure(RuleManagement.FAILED, ex.getMessage(), List.of());
+      boolean notConfigured = ex.getMessage() != null && ex.getMessage().contains(RuleEngineConfig.Var.URL);
+      return failure(notConfigured ? RuleManagement.NOT_CONFIGURED : RuleManagement.FAILED, ex.getMessage(), List.of());
     } catch (RuntimeException ex) {
       Ivy.log().error(Logs.FAILED_CALL, ex);
       return failure(RuleManagement.FAILED, StringUtils.defaultIfBlank(ex.getMessage(), ex.getClass().getSimpleName()),
