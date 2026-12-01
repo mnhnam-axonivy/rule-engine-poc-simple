@@ -767,6 +767,57 @@ ch.ivy.addon.portalkit.ui.jsf:
       TitlePage: Gestión de funciones
       UserAssignment: Asignación de usuarios
       UserSelectionLabel: Buscar usuario para añadir a este rol
+    RuleManagement:
+      Activate: "Activar"
+      ActivatePending: "Activar la versión {0}"
+      ActivateRefused: "No puede activarse: cambia campos que los procesos asignan"
+      Activated: "Activada"
+      ActiveVersion: "Versión activa"
+      Author: "Autor"
+      ChangeDescription: "Cambio"
+      Created: "Creada"
+      Decisions: "Decisiones"
+      Description: "Reglas de negocio del Axon Ivy Rules Engine como tablas de decisión DMN. Cada guardado crea una nueva versión, que guarda esta aplicación. Una versión guardada aquí nunca se reemplaza por un despliegue."
+      Edit: "Editar"
+      FieldChanges: "No puede activarse, cambia campos que los procesos asignan. Primero, un desarrollador cambia el archivo .dmn del proyecto de la misma manera, añade los campos nuevos a los objetos que sus procesos pasan a RuleEngine/Decide y lo despliega."
+      FileOfProject: "{0} del proyecto {1}"
+      KeepActive: "Mantener la versión {0}"
+      KeepActiveHint: "Retirar la versión {0} de la aplicación. La versión activa sigue en uso."
+      Messages:
+        Activated: "La versión {1} de {0} está activa."
+        EditorNotFound: "No se encontró el editor DMN. Despliegue el proyecto rule-engine-editor en esta aplicación."
+        MoreFindings: "… y {0} hallazgos más."
+        NotConfigured: "El motor DMN no está configurado. Defina la variable RuleEngine.Url."
+        PendingRetired: "La versión {1} de {0} está retirada. La versión {2} sigue activa."
+        RolledBack: "{0} se revirtió a la versión {1}."
+        Unreachable: "El motor DMN en {0} no responde. Las reglas no se pueden comprobar ni guardar."
+      NoActiveVersion: "Ninguna activa"
+      NoRules: "No se encontraron reglas. Una regla es un archivo .dmn de un proyecto o un modelo guardado."
+      NotStored: "Aún no guardado"
+      OpenVersion: "Abrir en el editor"
+      Pending: "La aplicación ofrece una nueva versión {0} ({1}). Aún no está activa: ¿desea activarla?"
+      Refresh: "Actualizar"
+      RollBack: "Revertir"
+      RollBackHint: "Activar la versión que estaba activa antes de la actual"
+      Rule: "Regla"
+      RuntimeConnected: "Motor DMN: {0}"
+      ShowVersions: "Mostrar versiones"
+      Source:
+        API: "API"
+        PORTAL: "Portal"
+        PROJECT: "Proyecto"
+      SourceHeader: "Origen"
+      Status:
+        ACTIVE: "Activa"
+        APPROVED: "Aprobada"
+        DRAFT: "Borrador"
+        RETIRED: "Retirada"
+      StatusHeader: "Estado"
+      TitlePage: "Gestión de reglas"
+      Version: "Versión"
+      VersionLabel: "Versión {0}"
+      Versions: "Versiones"
+      VersionsOf: "Versiones de {0}"
     SecurityMemberDisplayName:
       filterByUsername: Filtrar por nombre de usuario
       filterToSee: Filtrar para ver más

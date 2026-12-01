@@ -768,6 +768,57 @@ ch.ivy.addon.portalkit.ui.jsf:
       TitlePage: Rollenmanagement
       UserAssignment: Benutzerzuordnung
       UserSelectionLabel: Benutzer suchen, der dieser Rolle hinzugefügt werden soll
+    RuleManagement:
+      Activate: "Aktivieren"
+      ActivatePending: "Version {0} aktivieren"
+      ActivateRefused: "Kann nicht live gehen: ändert Felder, die die Prozesse zuordnen"
+      Activated: "Aktiviert"
+      ActiveVersion: "Aktive Version"
+      Author: "Autor"
+      ChangeDescription: "Änderung"
+      Created: "Erstellt"
+      Decisions: "Entscheidungen"
+      Description: "Geschäftsregeln der Axon Ivy Rules Engine als DMN-Entscheidungstabellen. Jedes Speichern erzeugt eine neue Version, die diese Applikation speichert. Eine hier gespeicherte Version wird nie durch ein Deployment ersetzt."
+      Edit: "Bearbeiten"
+      FieldChanges: "Kann nicht live gehen, ändert Felder, die die Prozesse zuordnen. Zuerst ändert ein Entwickler die .dmn-Datei des Projekts genauso, ergänzt die neuen Felder in den Objekten, die seine Prozesse an RuleEngine/Decide übergeben, und deployt es."
+      FileOfProject: "{0} aus Projekt {1}"
+      KeepActive: "Version {0} behalten"
+      KeepActiveHint: "Version {0} der Anwendung zurückziehen. Die aktive Version bleibt live."
+      Messages:
+        Activated: "Version {1} von {0} ist aktiv."
+        EditorNotFound: "Der DMN-Editor wurde nicht gefunden. Deployen Sie das Projekt rule-engine-editor in dieser Applikation."
+        MoreFindings: "… und {0} weitere Befunde."
+        NotConfigured: "Die DMN-Engine ist nicht konfiguriert. Setzen Sie die Variable RuleEngine.Url."
+        PendingRetired: "Version {1} von {0} ist zurückgezogen. Version {2} bleibt aktiv."
+        RolledBack: "{0} ist auf Version {1} zurückgesetzt."
+        Unreachable: "Die DMN-Engine unter {0} antwortet nicht. Regeln können weder geprüft noch gespeichert werden."
+      NoActiveVersion: "Keine aktiv"
+      NoRules: "Keine Regeln gefunden. Eine Regel ist eine .dmn-Datei eines Projekts oder ein gespeichertes Modell."
+      NotStored: "Noch nicht gespeichert"
+      OpenVersion: "Im Editor öffnen"
+      Pending: "Die Anwendung liefert eine neue Version {0} ({1}). Sie ist noch nicht aktiv: möchten Sie sie aktivieren?"
+      Refresh: "Aktualisieren"
+      RollBack: "Zurücksetzen"
+      RollBackHint: "Die Version aktivieren, die vor der aktuellen aktiv war"
+      Rule: "Regel"
+      RuntimeConnected: "DMN-Engine: {0}"
+      ShowVersions: "Versionen anzeigen"
+      Source:
+        API: "API"
+        PORTAL: "Portal"
+        PROJECT: "Projekt"
+      SourceHeader: "Quelle"
+      Status:
+        ACTIVE: "Aktiv"
+        APPROVED: "Freigegeben"
+        DRAFT: "Entwurf"
+        RETIRED: "Zurückgezogen"
+      StatusHeader: "Status"
+      TitlePage: "Regelverwaltung"
+      Version: "Version"
+      VersionLabel: "Version {0}"
+      Versions: "Versionen"
+      VersionsOf: "Versionen von {0}"
     SecurityMemberDisplayName:
       filterByUsername: Nach Benutzernamen filtern
       filterToSee: Filtern, um mehr anzuzeigen

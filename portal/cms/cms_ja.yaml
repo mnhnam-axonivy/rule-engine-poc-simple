@@ -765,6 +765,57 @@ ch.ivy.addon.portalkit.ui.jsf:
       TitlePage: ロールの管理
       UserAssignment: ユーザーの割り当て
       UserSelectionLabel: このロールに追加するユーザーを検索
+    RuleManagement:
+      Activate: "有効化"
+      ActivatePending: "バージョン {0} を有効化"
+      ActivateRefused: "有効化できません: プロセスがマッピングするフィールドを変更します"
+      Activated: "有効化日時"
+      ActiveVersion: "有効なバージョン"
+      Author: "作成者"
+      ChangeDescription: "変更内容"
+      Created: "作成日時"
+      Decisions: "デシジョン"
+      Description: "Axon Ivy Rules Engine のビジネスルール（DMN デシジョンテーブル）です。保存するたびに新しいバージョンが作成され、このアプリケーションに保存されます。ここで保存したバージョンがデプロイによって置き換えられることはありません。"
+      Edit: "編集"
+      FieldChanges: "有効化できません。プロセスがマッピングするフィールドを変更します。開発者がまずプロジェクトの .dmn ファイルを同じように変更し、プロセスが RuleEngine/Decide に渡すオブジェクトに新しいフィールドを追加してデプロイする必要があります。"
+      FileOfProject: "{1} プロジェクトの {0}"
+      KeepActive: "バージョン {0} を維持"
+      KeepActiveHint: "アプリケーションのバージョン {0} を廃止します。有効なバージョンはそのまま使われます。"
+      Messages:
+        Activated: "{0} のバージョン {1} が有効になりました。"
+        EditorNotFound: "DMN エディターが見つかりませんでした。このアプリケーションにプロジェクト rule-engine-editor をデプロイしてください。"
+        MoreFindings: "…ほか {0} 件の指摘があります。"
+        NotConfigured: "DMN エンジンが設定されていません。変数 RuleEngine.Url を設定してください。"
+        PendingRetired: "{0} のバージョン {1} を廃止しました。バージョン {2} が引き続き有効です。"
+        RolledBack: "{0} をバージョン {1} にロールバックしました。"
+        Unreachable: "{0} の DMN エンジンが応答しません。ルールのチェックも保存もできません。"
+      NoActiveVersion: "有効なバージョンなし"
+      NoRules: "ルールが見つかりません。ルールとは、プロジェクトの .dmn ファイル、または保存済みのモデルです。"
+      NotStored: "未保存"
+      OpenVersion: "エディターで開く"
+      Pending: "アプリケーションが新しいバージョン {0}（{1}）を提供しています。まだ有効ではありません。有効にしますか？"
+      Refresh: "更新"
+      RollBack: "ロールバック"
+      RollBackHint: "現在のバージョンの前に有効だったバージョンを有効にします"
+      Rule: "ルール"
+      RuntimeConnected: "DMN エンジン: {0}"
+      ShowVersions: "バージョンを表示"
+      Source:
+        API: "API"
+        PORTAL: "ポータル"
+        PROJECT: "プロジェクト"
+      SourceHeader: "ソース"
+      Status:
+        ACTIVE: "有効"
+        APPROVED: "承認済み"
+        DRAFT: "下書き"
+        RETIRED: "廃止"
+      StatusHeader: "ステータス"
+      TitlePage: "ルール管理"
+      Version: "バージョン"
+      VersionLabel: "バージョン {0}"
+      Versions: "バージョン数"
+      VersionsOf: "{0} のバージョン"
     SecurityMemberDisplayName:
       filterByUsername: ユーザー名でフィルタリング
       filterToSee: さらに表示するにはフィルタリング
