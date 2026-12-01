@@ -21,7 +21,7 @@ import ch.ivyteam.ivy.environment.IvyTest;
 import ch.ivyteam.ivy.scripting.objects.Date;
 
 /**
- * Mapping between Ivy data classes and DMN: the types, their values, and the fields of an object by their names.
+ * Mapping between Ivy data classes and DMN: types, values, and fields found by name.
  */
 @IvyTest
 class TestMapping {
@@ -32,7 +32,7 @@ class TestMapping {
         .containsExactly("name", "segment", "age", "vip", "birthday", "lastContact", "tags", "address");
   }
 
-  /** The type mapping of this version: a text, a number and a truth value. */
+  /** This version supports only texts, numbers and truth values. */
   @Test
   void typesOfProcessData_andTheirDmnTypes() throws Exception {
     assertThat(DmnType.ofJava(String.class)).contains(DmnType.STRING);
@@ -91,7 +91,7 @@ class TestMapping {
         .hasMessageContaining("the field has the type Date").hasMessageContaining("Supported are String, Boolean and Number");
   }
 
-  /** The fields of an object, found by their names: exactly, or apart from case, blanks and separators. */
+  /** Names match exactly, or ignoring case, blanks and separators. */
   @Test
   void fieldsOfAnObject_areFoundByName() {
     var data = new TestData();

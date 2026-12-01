@@ -152,10 +152,10 @@
       "id" : "f30",
       "type" : "ProcessAnnotation",
       "name" : [
-        "The Call Sub calls RuleEngine/Decide of the rule engine with the decision",
-        "invoice-discount#discount and in.invoice: it reads the inputs customerTier and",
-        "orderAmount from the fields of in.invoice with their names, and, without a",
-        "result type, writes the results discountPercent and discountReason into them."
+        "The Call Sub calls RuleEngine/Decide with invoice-discount#discount and",
+        "in.invoice. The inputs customerTier and orderAmount are read from the fields",
+        "of the same name. With no result type, the results discountPercent and",
+        "discountReason are written back to in.invoice."
       ],
       "visual" : {
         "at" : { "x" : 400, "y" : 248 },

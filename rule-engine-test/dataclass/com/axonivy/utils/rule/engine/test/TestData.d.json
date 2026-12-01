@@ -5,7 +5,7 @@
   "fields": [
     {
       "name": "decision",
-      "comment": "What the test process asks RuleEngine/Decide for: model#decision, or the model."
+      "comment": "Passed to RuleEngine/Decide as model#decision, or as the model for all its decisions."
     },
     {
       "name": "customer",

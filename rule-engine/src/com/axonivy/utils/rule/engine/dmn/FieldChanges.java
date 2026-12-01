@@ -8,10 +8,11 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * What a version changes in the fields that processes map: the decisions, the inputs each one needs and the results
- * each one gives, with their types, and a new input of the model that no decision needs yet. The rules of a decision table, its conditions and their results, are no fields: a
- * rule owner changes them freely. A changed field needs changed processes first: the .dmn file of the project, the
- * fields of the objects its processes pass to <code>RuleEngine/Decide</code>, and a deployment.
+ * Lists what a version changes in the fields that processes map: the decisions, the inputs each needs and the results
+ * each gives, with their types, and new model inputs that no decision needs yet. The rules of a decision table (their
+ * conditions and results) are not fields, so a rule owner may change them freely. A changed field needs the
+ * processes changed first: the project's .dmn file, the fields of the objects passed to
+ * <code>RuleEngine/Decide</code>, and a deployment.
  */
 public final class FieldChanges {
 
@@ -34,7 +35,7 @@ public final class FieldChanges {
 
   private FieldChanges() {}
 
-  /** @return the changes of the fields from the file of the project to the version, in words; empty if there are none */
+  /** Returns the field changes from the project's .dmn file to the version, in words; empty if there are none. */
   public static List<String> between(DmnModelInfo project, DmnModelInfo version) {
     var changes = new ArrayList<String>();
     Map<String, Fields> before = fieldsOf(project);
@@ -55,10 +56,7 @@ public final class FieldChanges {
     return changes;
   }
 
-  /**
-   * @return the inputs of the model that no decision needs. A call of all decisions of the model reads every input
-   *         of the model, also these.
-   */
+  /** Returns the model inputs that no decision needs. Evaluating all decisions of the model still reads them. */
   private static List<String> unneededInputs(DmnModelInfo info) {
     var needed = new HashSet<String>();
     info.decisions().forEach(decision -> needed.addAll(decision.requiredInputs()));

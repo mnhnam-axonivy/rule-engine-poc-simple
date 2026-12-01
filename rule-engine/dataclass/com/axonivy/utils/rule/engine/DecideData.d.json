@@ -2,26 +2,26 @@
   "$schema": "https://json-schema.axonivy.com/14.0/project/data-class.json",
   "simpleName": "DecideData",
   "namespace": "com.axonivy.utils.rule.engine",
-  "comment": "The data of the callable RuleEngine/Decide.",
+  "comment": "Data of the callable RuleEngine/Decide.",
   "fields": [
     {
       "name": "decision",
-      "comment": "model#decision, e.g. invoice-discount#discount, or the model for all of its decisions"
+      "comment": "model#decision, e.g. invoice-discount#discount, or just the model for all its decisions"
     },
     {
       "name": "input",
       "type": "Object",
-      "comment": "The object the inputs read their fields from, by their names"
+      "comment": "Object whose fields of the same name give the inputs"
     },
     {
       "name": "resultType",
       "type": "Class",
-      "comment": "The class of a new object for the results; null: the results go into the input object"
+      "comment": "Class of a new object for the results; null writes them into the input object"
     },
     {
       "name": "result",
       "type": "Object",
-      "comment": "The object with the results"
+      "comment": "The new result object, or the input object"
     }
   ]
 }

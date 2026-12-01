@@ -68,10 +68,9 @@
       "id" : "f5",
       "type" : "ProcessAnnotation",
       "name" : [
-        "Evaluates a decision with the fields of objects, for a process that calls it with a Call Sub element,",
-        "the way the callable of Smart Workflow serves the Portal. Errors are BPMN errors rule:engine:*,",
-        "for an Error Boundary Event on the Call Sub element. See RuleEngine.decide.",
-        "input and resultType may be null: # reads them without initializing them."
+        "Evaluates a decision on object fields, as Smart Workflow maps agent results. See RuleEngine.decide.",
+        "Raises BPMN errors rule:engine:*. Catch them with an Error Boundary Event on the Call Sub element.",
+        "input and resultType may be null. The # operator reads them without auto-initializing them."
       ],
       "visual" : {
         "at" : { "x" : 256, "y" : 160 },

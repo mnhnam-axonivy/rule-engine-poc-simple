@@ -8,8 +8,8 @@ import ch.ivyteam.ivy.bpm.error.BpmError;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * A decision evaluated with the fields of objects: <code>RuleEngine.decide</code> and the callable
- * <code>RuleEngine/Decide</code>, the way the callable of Smart Workflow serves the Portal.
+ * Evaluates a decision on the fields of objects. Backs <code>RuleEngine.decide</code> and the callable
+ * <code>RuleEngine/Decide</code>, like the Smart Workflow callable that serves the Portal.
  */
 public final class ObjectDecision {
 
