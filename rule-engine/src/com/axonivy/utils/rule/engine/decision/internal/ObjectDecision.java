@@ -27,7 +27,7 @@ public final class ObjectDecision {
 
   /**
    * @see com.axonivy.utils.rule.engine.RuleEngine#decide(String, Object, Class)
-   * @throws BpmError rule:engine:mapping, rule:engine:dmn or rule:engine:timeout
+   * @throws BpmError rule:engine:mapping, rule:engine:dmn, rule:engine:timeout or rule:engine:unreachable
    */
   public static Object decide(String decision, Object input, Class<?> resultType) {
     try {

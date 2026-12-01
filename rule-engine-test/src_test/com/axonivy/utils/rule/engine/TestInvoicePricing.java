@@ -35,6 +35,7 @@ class TestInvoicePricing {
   public void setup(AppFixture fixture) {
     MockDmnEngine.reset();
     TestStore.clear();
+    fixture.var(Var.URL, MockDmnEngine.url());
     fixture.var(Var.AUTO_DEPLOY, "true");
   }
 

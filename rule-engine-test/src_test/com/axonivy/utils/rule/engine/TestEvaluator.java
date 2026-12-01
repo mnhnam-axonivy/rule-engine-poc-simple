@@ -8,6 +8,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
@@ -15,18 +16,18 @@ import com.axonivy.utils.rule.engine.version.VersionStore;
 import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
+import ch.ivyteam.ivy.environment.AppFixture;
 
-/**
- * The DMN engine evaluates every decision of a model; the connector answers with the one that was asked for.
- */
+/** The DMN engine evaluates every decision of a model. The connector answers with the one asked for. */
 @IvyProcessTest(enableWebServer = true)
 class TestEvaluator {
 
   private static final String DISCOUNT = TestStore.dmn("discount", "discount", "purchaseAmount");
 
   @BeforeEach
-  void setup() {
+  void setup(AppFixture fixture) {
     MockDmnEngine.reset();
+    fixture.var(Var.URL, MockDmnEngine.url());
     TestStore.clear();
     TestStore.store("discount", DISCOUNT, VersionSource.API, null);
   }

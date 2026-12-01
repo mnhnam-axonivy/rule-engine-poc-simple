@@ -9,18 +9,20 @@ import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.axonivy.utils.rule.engine.RuleEngineConfig;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineUnreachableException;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.portal.RuleManagementAnswer;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
-/** The answers of {@link RuleManagement}, made of JDK types only: the Portal reads them without the rule engine. */
+/** Answers of {@link RuleManagement}. They hold JDK types only, so the Portal reads them without the rule engine. */
 public final class RuleManagementAnswers {
 
   private interface Logs {
@@ -37,8 +39,11 @@ public final class RuleManagementAnswers {
       return failure(RuleManagement.TIMEOUT, ex.getMessage(), List.of());
     } catch (RuleEngineApiException ex) {
       return failure(ex.code(), ex.getMessage(), ex.details().stream().map(RuleManagementAnswers::text).toList());
+    } catch (RuleEngineUnreachableException ex) {
+      return failure(RuleManagement.UNREACHABLE, ex.getMessage(), List.of());
     } catch (IllegalStateException ex) {
-      return failure(RuleManagement.FAILED, ex.getMessage(), List.of());
+      boolean notConfigured = ex.getMessage() != null && ex.getMessage().contains(RuleEngineConfig.Var.URL);
+      return failure(notConfigured ? RuleManagement.NOT_CONFIGURED : RuleManagement.FAILED, ex.getMessage(), List.of());
     } catch (RuntimeException ex) {
       Ivy.log().error(Logs.FAILED_CALL, ex);
       return failure(RuleManagement.FAILED, StringUtils.defaultIfBlank(ex.getMessage(), ex.getClass().getSimpleName()),
@@ -48,7 +53,7 @@ public final class RuleManagementAnswers {
 
   /**
    * @param activeVersion null if no version is active
-   * @param pending a version the application brought that is not live
+   * @param pending a version that came with the application but is not live
    */
   public static Map<String, Object> storedModel(String name, List<ModelVersion> versions, Integer activeVersion,
       DmnModelInfo shownInfo, Optional<ModelVersion> pending) {
@@ -100,9 +105,8 @@ public final class RuleManagementAnswers {
   }
 
   /**
-   * @return model, version, status, source, author, description, createdAt, effectiveDate (live from; in the
-   *         future if the activation is planned), activatedBy, previousVersion and created. Times are ISO-8601 texts,
-   *         enums their names.
+   * Times are ISO-8601 texts, enums their names. effectiveDate is when the version goes live. It is in the future if
+   * the activation is planned.
    */
   public static Map<String, Object> version(ModelVersion version) {
     var map = new LinkedHashMap<String, Object>();

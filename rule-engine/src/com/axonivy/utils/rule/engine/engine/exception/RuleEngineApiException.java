@@ -7,8 +7,8 @@ import com.axonivy.utils.rule.engine.engine.entity.Message;
 import jakarta.ws.rs.core.Response.Status;
 
 /**
- * A call was refused: an unknown model or version, a change the life cycle of versions does not allow, an invalid DMN
- * file or a failed evaluation.
+ * A refused call, e.g. for an unknown model or version, a version change the life cycle does not allow, an invalid
+ * DMN file or a failed evaluation.
  */
 public class RuleEngineApiException extends RuleEngineException {
 
@@ -24,11 +24,13 @@ public class RuleEngineApiException extends RuleEngineException {
   public static final String EVALUATION_FAILED = "EVALUATION_FAILED";
   /** A version changes fields that processes map, so it cannot go live. */
   public static final String FIELDS_CHANGED = "FIELDS_CHANGED";
-  /** A model has an input or a result of a type that is not supported, so it is not stored. */
+  /** An input or result has a type that is not supported, so the model is not stored. */
   public static final String UNSUPPORTED_TYPE = "UNSUPPORTED_TYPE";
+  /** The DMN engine container answered HTTP 401 or 403. */
+  public static final String UNAUTHORIZED = "UNAUTHORIZED";
   public static final String UNKNOWN = "UNKNOWN";
 
-  /** Unprocessable Content: the request was understood, its evaluation failed. {@link Status} has no constant for it. */
+  /** The request was understood, but its evaluation failed. {@link Status} has no constant for it. */
   private static final int UNPROCESSABLE_CONTENT = 422;
 
   private final int statusCode;
@@ -66,7 +68,7 @@ public class RuleEngineApiException extends RuleEngineException {
     return new RuleEngineApiException(UNPROCESSABLE_CONTENT, code, message, details, null);
   }
 
-  /** @return the HTTP status code of the answer, or the one a REST API would answer with */
+  /** @return the HTTP status of the answer, or the one a REST API would use */
   public int statusCode() {
     return statusCode;
   }
@@ -75,12 +77,12 @@ public class RuleEngineApiException extends RuleEngineException {
     return code;
   }
 
-  /** @return the findings of the DMN engine, the changed fields or the types that are not supported */
+  /** @return the DMN engine's findings, the changed fields or the unsupported types */
   public List<Message> details() {
     return details == null ? List.of() : details;
   }
 
-  /** @return true if there is no version of the model that can be evaluated */
+  /** @return true if no version of the model can be evaluated */
   public boolean isModelMissing() {
     return MODEL_NOT_FOUND.equals(code) || NO_ACTIVE_VERSION.equals(code);
   }

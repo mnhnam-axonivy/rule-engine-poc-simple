@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/rest-clients.json
+RestClients:
+  # The DMN engine container (Apache KIE JIT runner), called by RuleEngineClient.
+  # Configure TLS and other connection properties here.
+  ruleEngine:
+    # A placeholder, keep it without a path. RuntimeUrlFeature sends each call to the variable RuleEngine.Url.
+    Url: http://localhost:8090
+    Features:
+      - ch.ivyteam.ivy.rest.client.mapper.JsonFeature
+      - com.axonivy.utils.rule.engine.engine.internal.RuntimeUrlFeature
+    Properties:
+      # a newer engine may answer with fields this connector does not know
+      JSON.Deserialization.FAIL_ON_UNKNOWN_PROPERTIES: false
+      # keeps decimal results exact
+      JSON.Deserialization.USE_BIG_DECIMAL_FOR_FLOATS: true

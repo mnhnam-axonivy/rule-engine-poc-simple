@@ -1,52 +1,81 @@
 # Axon Ivy Rules Engine
 
-Replacement of the built-in Drools engine of Axon Ivy: DMN rules are evaluated by the DMN engine of the Kogito JIT
-executor of Apache KIE, inside the Ivy Engine, and are used in processes through the callable
-**`RuleEngine/Decide`**.
+Replacement of the built-in Drools engine of Axon Ivy: DMN rules are evaluated by the DMN engine of Apache KIE, in a
+container next to the Ivy Engine, and are used in processes through the callable **`RuleEngine/Decide`**.
 
 The simple variant of [rule-engine-poc](https://github.com/mnhnam-axonivy/rule-engine-poc): no VS Code extension, no
 changed process editor and no program element. A process calls `RuleEngine/Decide` with a Call Sub element, as the
 Portal calls the agent of Smart Workflow: the decision, the object its inputs are read from, and the type of the
-object that takes the results. It works in the released Designer. See [Calling a decision](#calling-a-decision).
+object that takes the results. It works in the released Designer. See [Calling a decision](#calling-a-decision). The
+DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 
 User documentation: [rule-engine-product/README.md](rule-engine-product/README.md).
 
 ```
- Axon Ivy Engine
- ┌──────────────────────────────────────────────────────────────────────────┐
- │ Ivy project                      rule-engine connector                   │
- │   dmn/*.dmn                        callable RuleEngine/Decide            │
- │   process with      decision,      versions: files of the app            │
- │   Call Sub ────────────────────►   mapping of objects, client            │
- │                     object         DMN engine of the Kogito JIT executor │
- │                                    (Drools DMN, interpreted; every call  │
- │                                    carries the DMN file, nothing is kept)│
- │                                    DMN editor (KIE, bundled)             │
- └──────────────────────────────────────────────────────────────────────────┘
+ Axon Ivy                                        DMN engine (container of Apache KIE, no data)
+ ┌───────────────────────────────┐              ┌──────────────────────────────────────┐
+ │ Ivy project                   │              │ Apache KIE JIT runner                │
+ │   dmn/*.dmn                   │  validate    │   POST /jitdmn/validate              │
+ │   process with a Call Sub     │ ───────────► │   POST /jitdmn/dmnresult             │
+ │   of RuleEngine/Decide        │  evaluate    │ DMN engine (Drools DMN, interpreted) │
+ │ rule-engine connector         │ ◄─────────── │ Every call carries the DMN file,     │
+ │   versions: files of the app  │   JSON       │ nothing is kept                      │
+ │   client, mapping of objects  │              │                                      │
+ │   DMN editor (KIE, bundled)   │              │                                      │
+ └───────────────────────────────┘              └──────────────────────────────────────┘
 ```
 
 ## Modules
 
 | Module | Content |
 | --- | --- |
-| [rule-engine](rule-engine) | Ivy connector: the callable `RuleEngine/Decide`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine, mapping and the Java API `RuleEngine`. |
+| [rule-engine](rule-engine) | Ivy connector: the callable `RuleEngine/Decide`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine container, mapping and the Java API `RuleEngine`. |
 | [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
 | [rule-engine-demo](rule-engine-demo) | The demo: an invoice with five lines whose discount is decided by one decision table, `dmn/invoice-discount.dmn`, from the customer tier and the order amount; a page to change the invoice and see the rule that decided. |
-| [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and with the real one. |
+| [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and against the real container. |
 | [rule-engine-product](rule-engine-product) | Market product: README, product.json. |
 | [portal](portal), [portal-components](portal-components) | Axon Ivy Portal 14.0.1.2 with the tab **Rule Management** in its Admin Settings. Not part of the Maven build of the rule engine, see [Rule Management in the Portal](#rule-management-in-the-portal). |
 
 ## Run it
 
-The DMN engine runs in the Ivy Engine: `rule-engine` depends on the DMN engine of the Kogito JIT executor, Apache KIE
-10.2.0 (`kie-dmn-core`, `kie-dmn-validation`), the same release as the DMN editor of the connector. The Maven build
-puts its jars into `target/lib/mvn-deps` and the `.iar` of the project. There is no container to run.
+The DMN engine is the image `apache/incubator-kie-kogito-jit-runner` of Apache KIE, the same release as the DMN
+editor of the connector:
 
-Build `rule-engine` once, `mvn package -pl rule-engine`, so the Designer finds the jars. Then import `rule-engine`,
-`rule-engine-demo` and `rule-engine-editor` into the Designer and start `InvoicePricingDemo/start.ivp`: an invoice
-with five lines and its discount, decided by the rules. Change the customer tier or a quantity and click
-**Apply rules**. Change the rules in the Portal or in the editor dialog of `rule-engine-editor`, or change the `.dmn`
-file of the project, and apply them again.
+```bash
+docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless-stopped \
+       apache/incubator-kie-kogito-jit-runner:10.2.0
+```
+
+| Part | What it does |
+| --- | --- |
+| `-p 127.0.0.1:8090:8080` | The engine on `http://localhost:8090`, the default of `RuleEngine.Url`, reachable from this host only. It has no authentication: run it where only the Ivy Engine reaches it. Another port: `-p 127.0.0.1:8091:8080`, and set `RuleEngine.Url` to it. |
+| `--restart unless-stopped` | Starts the engine again with Docker, unless you stopped it. |
+
+| To | Run |
+| --- | --- |
+| Stop it, start it again | `docker stop axonivy-rule-engine`, `docker start axonivy-rule-engine` |
+| See why it does not start | `docker logs axonivy-rule-engine` |
+| Use a new image | `docker rm -f axonivy-rule-engine`, then `docker run` as above. Nothing is lost: the container keeps nothing. |
+
+The container needs no volume: the versions are files of the Ivy application, see
+[Where the versions are](#where-the-versions-are).
+
+Import `rule-engine`, `rule-engine-demo` and `rule-engine-editor` into the Designer and start
+`InvoicePricingDemo/start.ivp`: an invoice with five lines and its discount, decided by the rules. Change the customer
+tier or a quantity and click **Apply rules**. Change the rules in the Portal or in the editor dialog of
+`rule-engine-editor`, or change the `.dmn` file of the project, and apply them again.
+
+The DMN engine on its own: check a file, and evaluate it with inputs (with [jq](https://jqlang.org)):
+
+```bash
+curl -X POST -H "Content-Type: application/xml" --data-binary @rule-engine-demo/dmn/invoice-discount.dmn \
+     http://localhost:8090/jitdmn/validate
+jq -n --rawfile model rule-engine-demo/dmn/invoice-discount.dmn \
+      '{model: $model, context: {customerTier: "Gold", orderAmount: 12000}}' \
+  | curl -X POST -H "Content-Type: application/json" --data-binary @- http://localhost:8090/jitdmn/dmnresult
+# {"decisionResults":[{"decisionName":"discount","evaluationStatus":"SUCCEEDED",
+#   "result":{"discountPercent":8,"discountReason":"Gold, order of 10,000 or more"},...}],...}
+```
 
 The engine evaluates every decision of the model. A decision whose inputs are missing fails without harming the
 others; the connector only looks at the decision it asked for.
@@ -62,7 +91,8 @@ Designer serves it too. To upgrade, put the file of the new release (`npm pack
 
 | Command | What runs |
 | --- | --- |
-| `mvn verify` | The tests of the connector (versions and their life cycle in the file area, the callable `RuleEngine/Decide`, evaluation of a version, Portal bridge, bundled editor) with a mocked DMN engine, and `RuleEngineJitTest`: the demo invoice and the test processes with the real DMN engine, including a rule changed and an input added as in the Portal. |
+| `mvn verify` | The tests of the connector (versions and their life cycle in the file area, the callable `RuleEngine/Decide`, evaluation of a version, Portal bridge, bundled editor) with a mocked DMN engine. No Docker. |
+| `mvn verify -Pcontainer.test -pl rule-engine-test -am` | `RuleEngineContainerTest`: the demo invoice and the test processes against the real DMN engine in a container (Testcontainers pulls the image), including a rule changed and an input added as in the Portal. If Testcontainers times out waiting for the container (seen with Rancher Desktop), set `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1`. |
 
 A Maven build rewrites the `target` folders of the projects that a running Designer uses: stop the engine of the
 Designer first, or it redeploys the application.
@@ -109,7 +139,7 @@ Everything is under `com.axonivy.utils.rule.engine`.
 | Package | Content |
 | --- | --- |
 | (root) | `RuleEngine`, the Java API; `RuleEngineConfig` |
-| `engine` | The DMN engine: `RuleEngineClient`, `DmnEngine`, its result, findings and exceptions |
+| `engine` | The DMN engine container: `RuleEngineClient` over REST, its result (`DmnResult`), findings and exceptions; in `internal` the JSON of the JIT runner and the parts of the REST client |
 | `evaluation` | `Evaluator`: evaluates a stored version |
 | `version` | `VersionStore` and `ModelDeployer`: the versions in the file area and their life cycle |
 | `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
@@ -118,20 +148,24 @@ Everything is under `com.axonivy.utils.rule.engine`.
 | `portal` | `RuleManagement`, the bridge to the Portal |
 | `utils` | `JsonUtils`, `IvyVar` |
 
-## How the DMN engine is called
+## How the REST client is built
 
-- `engine.RuleEngineClient`, built by `RuleEngine.client()`: `validate(dmn)` and `evaluate(dmn, input)` on an
-  `engine.DmnEngine`. A call that takes longer than `RuleEngine.TimeoutSeconds` fails with a timeout; a model the
-  engine cannot read is `INVALID_MODEL`.
-- `engine.internal.JitDmnEngine` does what the Kogito JIT executor does for `/jitdmn/dmnresult` and
-  `/jitdmn/validate`: it compiles the DMN file of each call in memory and evaluates all its decisions, or checks it.
-  The jar of the executor, `jitexecutor-dmn`, is not used: its `META-INF/beans.xml` holds no XML element, and the
-  CDI scan of the Ivy web server fails on it. `engine.DmnResult` is what the connector reads: every decision with its
-  result, status and findings.
-- `evaluation.Evaluator` evaluates a stored version: it hands the DMN file of the version to the engine, keeps the
-  decision that was asked for and answers `EvaluateResponse`, or `DECISION_NOT_FOUND` and `EVALUATION_FAILED`.
-- Tests replace the DMN engine by `MockDmnEngine` of the test project (`RuleEngine.engine(...)`), which answers in
-  the JSON of the executor.
+The connector calls the DMN engine in Java, with JAX-RS on the REST client of Axon Ivy:
+
+- `engine.RuleEngineClient`, built by `RuleEngine.client()` from the variables (`baseUrl`, timeouts,
+  `logRequests`): `validate(dmn)`, `evaluate(dmn, input)` and `isReady()`. Each method is one JAX-RS call on the REST
+  client `ruleEngine` of rest-clients.yaml (`Ivy.rest().client`), so the calls appear in the tracing of the engine,
+  and rest-clients.yaml is the place for TLS settings. Failures become exceptions for unreachable, timeout and error
+  answers (`engine.internal.ExceptionMapper`); a model the engine cannot read is `INVALID_MODEL`.
+- `engine.internal.JitDmn` holds the JSON of the JIT runner; `engine.DmnResult` is what the connector reads from it:
+  every decision with its result, status and findings.
+- `evaluation.Evaluator` evaluates a stored version: it sends the DMN file of the version, keeps the decision that was
+  asked for and answers `EvaluateResponse`, or `DECISION_NOT_FOUND` and `EVALUATION_FAILED`.
+- `engine.internal.RuntimeUrlFeature`, registered on `ruleEngine`: sends each call to the base URL of the client
+  (the variable `RuleEngine.Url`) and keeps the path of the call. `RequestLogFilter` logs the calls when
+  `RuleEngine.LogRequests` is on.
+- Tests replace the DMN engine by `MockDmnEngine`, a REST service of the test project with the endpoints of the JIT
+  runner.
 
 ## Where the versions are
 
@@ -150,7 +184,7 @@ rule-engine/discount/2.dmn
   project deployment.
 - `versions.json` is replaced in one step, so a reader sees the old or the new file. Changes are serialized within
   the engine. A version whose effective date has come is activated by the first read after it.
-- The DMN engine checks a DMN file before it is stored. A file with an input or a result that is
+- The DMN engine checks a DMN file (`/jitdmn/validate`) before it is stored. A file with an input or a result that is
   no text, number or truth value is not stored either (`UNSUPPORTED_TYPE`): see `mapping.DmnType` and
   `dmn.UnsupportedTypes`.
 - Every evaluation sends the DMN file of the version to the DMN engine; there is nothing to load or keep in step.
@@ -164,7 +198,7 @@ Evaluating models that change at runtime works without code generation and witho
 
 - The JIT runner of Apache KIE (`jitexecutor` of `incubator-kie-kogito-apps`) compiles the DMN file of each request
   in memory with the DMN engine of Drools, the same engine Kogito uses, and evaluates it. No KieContainer, no
-  restart, no data kept between calls. `JitDmnEngine` does the same inside the Ivy Engine.
+  restart, no data in the container.
 - Kogito's Quarkus extension is not used: it compiles models at build time, which is the opposite of what we need.
 - Versions: Apache KIE 10.2.0. It reads DMN 1.1 to 1.6; the KIE editor saves DMN 1.6.
 - Inputs are checked against the allowed values of their type: `"Platinum"` for a type that allows `"Gold"` and
@@ -202,24 +236,25 @@ The contract, tested by `TestRuleManagement` in `rule-engine-test`:
 | Signature | Result |
 | --- | --- |
 | `ruleManagementModels()` | The stored models and the `.dmn` files of the projects that are not stored yet: name, stored, activeVersion, latestVersion, versionCount, decisions, project, file; pendingVersion and pendingFrom if the application brought a version that is not live (a draft from a project, newer than the active version). The Portal detects the rule engine by this start. |
-| `ruleManagementInfo()` | editorLink (the process start of the editor dialog, to which `model` and `version` are added; null if `rule-engine-editor` is not deployed) |
+| `ruleManagementInfo()` | runtimeUrl (the URL of the DMN engine), reachable, editorLink (the process start of the editor dialog, to which `model` and `version` are added; null if `rule-engine-editor` is not deployed) |
 | `ruleManagementVersions(String)` | The versions of a model, newest first: version, status, source, author, description, createdAt, effectiveDate (live from), activatedBy, previousVersion |
 | `ruleManagementActivate(String,Integer,String)` | model, version, author |
 | `ruleManagementRollback(String,String)` | model, author |
 | `ruleManagementRetire(String,Integer)` | model, version: withdraws a version that is not active, e.g. a version of the application the rule owner does not want |
 
-`error` is null on success, else a map with `code` (TIMEOUT, an error code such as INVALID_MODEL, UNSUPPORTED_TYPE
-or INVALID_STATE, or FAILED), `message` and `details`.
+`error` is null on success, else a map with `code` (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
+INVALID_MODEL, UNSUPPORTED_TYPE or INVALID_STATE, or FAILED), `message` and `details`. Listing versions needs no DMN
+engine; checking and saving in the editor dialog does.
 
 Build the Portal with `mvn install -f portal-components` and `mvn verify -f portal`.
 
 ## Decisions taken in this implementation
 
 - **One Ivy connector, the DMN engine of Apache KIE.** `rule-engine` holds everything of ours: the versions, the
-  client, the mapping and the editor. The DMN engine is the one of the Kogito JIT executor, a Maven
-  dependency of `rule-engine` that runs in the Ivy Engine; there is no container.
-- **Every evaluation carries the DMN file.** The DMN engine keeps nothing, so a restart or several engines change
-  nothing. The price is the compilation of the model with each evaluation, see
+  client, the mapping and the editor. The container is the JIT runner of Apache KIE as it is published; there is
+  no image to build and no code of ours in it.
+- **Every evaluation carries the DMN file.** The container keeps nothing, so a restart, several containers or a new
+  image change nothing. The price is the compilation of the model with each evaluation, see
   [Performance baseline](#performance-baseline-marp-4893).
 - **Versions are files of the Ivy application**, in its file area, not in the system database as MARP-4895
   describes. An Ivy cluster needs the data directory on shared storage, as for any application files; two nodes that
@@ -249,6 +284,7 @@ Build the Portal with `mvn install -f portal-components` and `mvn verify -f port
   of the project. A developer changes that file the same way, adds the new fields to the objects the processes pass
   to `RuleEngine/Decide` and deploys; then the version can be activated. Its row in the Portal says which fields it changes.
 - **The editor is a project of its own**: `rule-engine-editor` carries the KIE editor (11 MB), so a project that
-  only evaluates rules does not. The dialog checks and saves on the engine through the connector. Any process can use it, and the Portal shows it in an iframe
+  only evaluates rules does not. The browser never talks to the DMN engine, which has no authentication; the dialog
+  checks and saves on the engine through the connector. Any process can use it, and the Portal shows it in an iframe
   instead of embedding the KIE editor itself. For now anybody may open its process start; a permission comes
   later.

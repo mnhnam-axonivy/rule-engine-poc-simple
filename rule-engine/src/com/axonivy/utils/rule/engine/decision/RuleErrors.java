@@ -13,6 +13,8 @@ import ch.ivyteam.ivy.bpm.error.BpmError;
  */
 public final class RuleErrors {
 
+  /** The DMN engine cannot be reached: wrong URL, stopped container or network problem. */
+  public static final String UNREACHABLE = "rule:engine:unreachable";
   /** The DMN engine did not answer within the timeout. */
   public static final String TIMEOUT = "rule:engine:timeout";
   /** Unknown model or decision, invalid DMN file, or failed evaluation. */
@@ -54,7 +56,11 @@ public final class RuleErrors {
     return error.build();
   }
 
+  /** A call without an answer, e.g. from a stopped container or a failed connection, is unreachable. */
   private static String code(RuleEngineException ex) {
-    return ex instanceof RuleEngineTimeoutException ? TIMEOUT : DMN;
+    if (ex instanceof RuleEngineTimeoutException) {
+      return TIMEOUT;
+    }
+    return ex instanceof RuleEngineApiException ? DMN : UNREACHABLE;
   }
 }

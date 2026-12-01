@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.editor.RuleEditorController;
 import com.axonivy.utils.rule.engine.editor.RuleEditorController.Notice;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
@@ -14,12 +15,12 @@ import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
+import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * The dialog RuleEditor without its page: what it opens, what a check says, what a save stores. The page runs the
- * DMN editor of Apache KIE in the browser and hands the DMN over; here the test does. The DMN engine is replaced by
- * {@link MockDmnEngine}.
+ * The dialog RuleEditor without its page. In the browser, the page runs the Apache KIE DMN editor and hands over the
+ * DMN. Here the test does that. {@link MockDmnEngine} stands in for the DMN engine.
  */
 @IvyProcessTest(enableWebServer = true)
 class TestRuleEditor {
@@ -27,9 +28,22 @@ class TestRuleEditor {
   private static final String DMN = "<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\" name=\"discount\"/>";
 
   @BeforeEach
-  void setup() {
+  void setup(AppFixture fixture) {
     MockDmnEngine.reset();
+    fixture.var(Var.URL, MockDmnEngine.url());
     TestStore.clear();
+  }
+
+  @Test
+  void anUnreachableDmnEngine_stopsChecksAndSaves(AppFixture fixture) {
+    var editor = RuleEditorController.open("invoice-discount", null);
+    fixture.var(Var.URL, "http://127.0.0.1:9");
+
+    editor.save(true);
+
+    assertThat(editor.isSaved()).isFalse();
+    assertThat(editor.getNotices()).extracting(Notice::severity).containsExactly("error");
+    assertThat(editor.getNotices().get(0).text()).contains("not reachable");
   }
 
   @Test

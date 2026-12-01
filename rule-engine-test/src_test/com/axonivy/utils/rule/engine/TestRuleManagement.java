@@ -12,6 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
@@ -22,6 +23,7 @@ import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
+import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.process.call.SubProcessCallStartEvent;
 import ch.ivyteam.ivy.process.call.SubProcessCallStartParamCaller;
 import ch.ivyteam.ivy.process.call.SubProcessSearchFilter;
@@ -29,10 +31,9 @@ import ch.ivyteam.ivy.process.call.SubProcessSearchFilter.SearchScope;
 import ch.ivyteam.ivy.security.exec.Sudo;
 
 /**
- * The bridge to the tab "Rule Management" of the Axon Ivy Portal: the callable sub process Portal/RuleManagement,
- * called the way the Portal calls it. The Portal knows nothing of the rule engine but these signatures, so they
- * and the JDK types they answer with are a contract. The versions are stored in the file area of the test
- * application, the DMN engine is replaced by {@link MockDmnEngine}.
+ * The callable sub process Portal/RuleManagement, called the way the "Rule Management" tab of the Portal calls it. The
+ * Portal knows only these signatures, so they and the JDK types they answer with are a contract. Versions are stored
+ * in the file area of the test application. {@link MockDmnEngine} stands in for the DMN engine.
  */
 @IvyProcessTest(enableWebServer = true)
 @SuppressWarnings("unchecked")
@@ -47,8 +48,9 @@ class TestRuleManagement {
       "ruleManagementRetire(String,Integer)");
 
   @BeforeEach
-  void setup() {
+  void setup(AppFixture fixture) {
     MockDmnEngine.reset();
+    fixture.var(Var.URL, MockDmnEngine.url());
     TestStore.clear();
   }
 
@@ -63,7 +65,18 @@ class TestRuleManagement {
   void info() {
     Map<String, Object> info = (Map<String, Object>) result(call("ruleManagementInfo()", Map.of()));
 
+    assertThat(info).containsEntry("runtimeUrl", MockDmnEngine.url()).containsEntry("reachable", true);
     assertThat((String) info.get("editorLink")).as("the start of the DMN editor dialog").endsWith("/editRule.ivp");
+  }
+
+  @Test
+  void anUnreachableDmnEngine_doesNotStopTheList(AppFixture fixture) {
+    TestStore.store("discount", "discount", "purchaseAmount");
+    fixture.var(Var.URL, "http://127.0.0.1:9");
+
+    assertThat((List<Map<String, Object>>) result(call("ruleManagementModels()", Map.of())))
+        .extracting(model -> model.get("name")).contains("discount");
+    assertThat((Map<String, Object>) result(call("ruleManagementInfo()", Map.of()))).containsEntry("reachable", false);
   }
 
   @Test
@@ -129,7 +142,7 @@ class TestRuleManagement {
     TestStore.store("mock-pending", TestStore.dmn("mock-pending", "mock-pending", "segment"), VersionSource.PORTAL, true);
     assertThat(byName(models(), "mock-pending")).as("the version of the Portal is the newest").doesNotContainKey("pendingVersion");
 
-    // the application is upgraded with a changed file: it is stored as a draft, version 2 of the Portal stays active
+    // an application upgrade brings a changed file. It becomes a draft and Portal version 2 stays active.
     TestStore.store("mock-pending", TestStore.dmn("mock-pending", "mock-pending", "purchaseAmount", "segment"), VersionSource.PROJECT, null);
     assertThat(byName(models(), "mock-pending")).containsEntry("activeVersion", 2)
         .containsEntry("pendingVersion", 3).containsEntry("pendingFrom", "test");
@@ -150,7 +163,7 @@ class TestRuleManagement {
         .containsEntry("code", "INVALID_STATE");
   }
 
-  /** A rule owner changes a rule of the table: the processes map the same fields, the version goes live. */
+  /** A rule owner changes a table rule. The processes map the same fields, so the version goes live. */
   @Test
   void changedRule_goesLive() {
     String changed = projectFile().replace("<text>15</text>", "<text>30</text>");
@@ -161,8 +174,8 @@ class TestRuleManagement {
   }
 
   /**
-   * A rule owner adds an input that the .dmn file of the project does not have, so no process maps it: the version is
-   * stored as a draft, cannot go live, and its row says why.
+   * A rule owner adds an input that the project's .dmn file lacks, so no process maps it. The version is stored as a
+   * draft, cannot go live, and its row says why.
    */
   @Test
   void changedField_staysADraft_andCannotGoLive() throws IOException {
@@ -188,10 +201,7 @@ class TestRuleManagement {
     assertThat(VersionStore.current().active("discount").version()).as("version 1 stays live").isEqualTo(1);
   }
 
-  /**
-   * The inputs and results of a model are texts, numbers and truth values. A model with a date, here the file
-   * invoice-approval.dmn of the project, is not valid and is not stored.
-   */
+  /** Inputs and results can only be texts, numbers and truth values. The project's invoice-approval.dmn has a date. */
   @Test
   void modelWithATypeThatIsNotSupported_isNotValid_andNotStored() {
     String dmn = ProjectDmnFiles.load(ProjectDmnFiles.find(Project.current(), "invoice-approval").orElseThrow()).content();
@@ -210,7 +220,7 @@ class TestRuleManagement {
     assertThat(VersionStore.current().exists("invoice-approval")).isFalse();
   }
 
-  /** Calls a start of the bridge as the Portal does: found by its signature in the security context. */
+  /** Calls a start of the bridge as the Portal does, found by its signature in the security context. */
   private static Map<String, Object> call(String signature, Map<String, Object> params) {
     return Sudo.get(() -> {
       SubProcessCallStartEvent start = find(signature).get(0);
