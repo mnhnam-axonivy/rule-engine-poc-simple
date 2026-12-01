@@ -22,10 +22,9 @@ import ch.ivyteam.ivy.environment.AppFixture;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The callable InvoicePricing of the demo: the lines are summed, its Call Sub element of RuleEngine/Decide hands the
- * customer tier and the order amount of the invoice to the DMN engine and writes the discount back into the invoice,
- * where it is applied. The DMN engine is {@link MockDmnEngine}, answering what the real one answers for the sample
- * invoice.
+ * The demo callable InvoicePricing. It sums the lines and sends the customer tier and order amount to the DMN engine
+ * through RuleEngine/Decide. The discount comes back into the invoice and is applied. {@link MockDmnEngine} answers
+ * as the real engine would for the sample invoice.
  */
 @IvyProcessTest(enableWebServer = true)
 class TestInvoicePricing {

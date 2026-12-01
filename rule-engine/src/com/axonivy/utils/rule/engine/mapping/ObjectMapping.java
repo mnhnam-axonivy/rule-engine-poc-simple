@@ -10,10 +10,9 @@ import java.util.function.Function;
 import com.axonivy.utils.rule.engine.mapping.internal.BeanProperties;
 
 /**
- * The inputs and results of a decision in the fields of an object, found by their names, as Smart Workflow maps the
- * result of an agent: an input reads the field with its name, a result fills the field with its name. Only the fields
- * of the object itself count, not those of an object in it. A name that only differs in case, blanks or separators
- * finds the field too (<code>Risk Level</code> finds <code>riskLevel</code>).
+ * Maps the inputs and results of a decision to the fields of the same name, as Smart Workflow maps agent results.
+ * Only the object's own fields count, not those of nested objects. Case, blanks and separators are ignored, so
+ * <code>Risk Level</code> finds <code>riskLevel</code>.
  */
 public final class ObjectMapping {
 
@@ -31,10 +30,10 @@ public final class ObjectMapping {
   private ObjectMapping() {}
 
   /**
-   * @param source the object the inputs read their fields from; may be null if there is no input
-   * @param types the type the model declares for each input, by its name
-   * @return the value of each input, as JSON gives it to the DMN engine: a text, a number, a truth value or null
-   * @throws IllegalArgumentException if a field is missing, or its value is of another type than the input
+   * @param source may be null if there are no inputs
+   * @param types the type the model declares for each input, by input name
+   * @return each input's JSON value for the DMN engine: a String, Number, Boolean or null
+   * @throws IllegalArgumentException if a field is missing, or its value does not match the input type
    */
   public static Map<String, Object> read(Object source, List<String> inputs, Map<String, String> types) {
     var values = new LinkedHashMap<String, Object>();
@@ -67,13 +66,13 @@ public final class ObjectMapping {
   }
 
   /**
-   * Writes the results into the fields of the target with their names. A decision with several output columns gives
-   * one row: each column fills the field with its name. Any other decision fills the field named like the decision.
-   * A result without a field is not written.
+   * Writes the results into the target's fields. A single result goes to the field named like its decision. A
+   * decision with several output columns gives one row, and each column goes to the field of the same name. Results
+   * without a matching field are skipped.
    *
-   * @param results the results of the evaluated decisions, by their names
+   * @param results by decision name
    * @param columns the output columns of a decision that has several; empty for any other
-   * @return the names of the fields that were filled
+   * @return the names of the fields written
    * @throws IllegalArgumentException if a field cannot take its result
    */
   public static List<String> write(Object target, Map<String, Object> results, Function<String, List<String>> columns) {
@@ -93,10 +92,7 @@ public final class ObjectMapping {
     return written;
   }
 
-  /**
-   * @return a new object of the type, for the results
-   * @throws IllegalArgumentException if the type has no public constructor without parameters
-   */
+  /** @throws IllegalArgumentException if the type has no public no-argument constructor */
   public static Object newInstance(Class<?> type) {
     try {
       return type.getConstructor().newInstance();
@@ -128,7 +124,7 @@ public final class ObjectMapping {
     }
   }
 
-  /** @return the entries of the one row a decision with several output columns gives; none if no rule matched */
+  /** Returns the one row of a decision with several output columns; empty if no rule matched. */
   private static Map<?, ?> row(String decision, List<String> columns, Object value) {
     if (value == null) {
       return Map.of();
@@ -139,7 +135,7 @@ public final class ObjectMapping {
     throw new IllegalArgumentException(Errors.NOT_ONE_ROW.formatted(decision, columns, value));
   }
 
-  /** @return the field named like the input or result: exactly, or apart from case, blanks and separators */
+  /** Finds the field of the same name: first exactly, then ignoring case, blanks and separators. */
   private static Optional<BeanProperties.Property> property(Class<?> type, String name) {
     String fieldName = FeelNames.toFieldName(name);
     var exact = BeanProperties.find(type, fieldName);
@@ -152,7 +148,7 @@ public final class ObjectMapping {
         .findFirst();
   }
 
-  /** @return the name without case, blanks and separators: <code>Risk Level</code> and <code>riskLevel</code> are equal */
+  /** Strips case, blanks and separators, so <code>Risk Level</code> matches <code>riskLevel</code>. */
   static String normalize(String name) {
     var normalized = new StringBuilder();
     for (char character : name.toCharArray()) {
@@ -163,7 +159,6 @@ public final class ObjectMapping {
     return normalized.toString();
   }
 
-  /** @return e.g. <code>Invoice</code>, for a message */
   private static String described(Object object) {
     return object.getClass().getSimpleName();
   }

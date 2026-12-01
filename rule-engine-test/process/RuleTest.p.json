@@ -293,9 +293,9 @@
       "id": "n0",
       "type": "ProcessAnnotation",
       "name": [
-        "The callable RuleEngine/Decide of the rule engine, as processes call it. The test data is the input object;",
-        "decide writes the results into it, decideRecommendation into a new Recommendation, in.recommendation.",
-        "An error of the decision reaches the Error Boundary Event on the Call Sub element."
+        "Calls RuleEngine/Decide the way a process does. The test data is the input object.",
+        "decide writes the results into it. decideRecommendation writes them into a new in.recommendation.",
+        "A decision error reaches the Error Boundary Event on the Call Sub element."
       ],
       "visual": {
         "at": {

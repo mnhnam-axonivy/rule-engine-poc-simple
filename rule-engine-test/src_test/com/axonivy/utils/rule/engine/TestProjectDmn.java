@@ -22,7 +22,7 @@ import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.IvyTest;
 
 /**
- * The .dmn files of a project: what they offer, and what a version changes in them.
+ * A project's .dmn files: what they offer and what a version changes.
  */
 @IvyTest
 class TestProjectDmn {
@@ -46,7 +46,7 @@ class TestProjectDmn {
     assertThat(discount.hash()).hasSize(64).isEqualTo(DmnHash.of(discount.content().replace("\n", "\r\n")));
   }
 
-  /** An engine keeps a deployed project packed: its directory is the .iar, a zip with the files under META-INF/ivy. */
+  /** An engine keeps a deployed project packed as an .iar: a zip with the files under META-INF/ivy. */
   @Test
   void dmnFilesOfAPackedProject_areFound() throws IOException {
     Path iar = Files.createTempFile("packed-project", ".iar");
@@ -74,7 +74,7 @@ class TestProjectDmn {
       try {
         Files.deleteIfExists(iar);
       } catch (IOException ex) {
-        iar.toFile().deleteOnExit(); // still open: ProjectDmnFiles keeps packed projects open
+        iar.toFile().deleteOnExit(); // ProjectDmnFiles keeps packed projects open
       }
     }
   }
@@ -95,7 +95,7 @@ class TestProjectDmn {
     assertThat(info.decision("dueDate").orElseThrow().typeRef()).isEqualTo("date");
   }
 
-  /** The model of the demo: one decision table with two outputs. */
+  /** The demo model: one decision table with two outputs. */
   @Test
   void modelOfTheDemo() {
     var file = ProjectDmnFiles.find(Project.current(), "invoice-discount").orElseThrow();
@@ -129,9 +129,8 @@ class TestProjectDmn {
   }
 
   /**
-   * A table with several output columns gives one row, the entries of a structure, unless its hit policy gives every
-   * matching rule: then it gives one result, the list of its rows. A table with one output column gives a list then
-   * too, unless it aggregates the values to one, e.g. to their sum.
+   * A table with several output columns gives one row, a structure. If its hit policy returns every matching rule, the
+   * result is one list of rows. A one-column table then gives a list too, unless it aggregates them, e.g. to a sum.
    */
   @Test
   void tableThatGivesEveryMatchingRule_givesOneResult_aList() {
@@ -152,8 +151,8 @@ class TestProjectDmn {
   }
 
   /**
-   * The inputs and results of a model are texts, numbers and truth values. A type that the file defines counts as
-   * what it stands for. An input or a result without a type, or with the type Any, is not supported either.
+   * Inputs and results may be texts, numbers and truth values. A type the file defines counts as its underlying type.
+   * A missing type, or the type Any, is not supported.
    */
   @Test
   void typesThatAreNotSupported_ofAModel() {
@@ -179,7 +178,7 @@ class TestProjectDmn {
         .endsWith("Supported are string, number and boolean.");
   }
 
-  /** The fields that processes map: the decisions, the inputs they need and the results they give, with their types. */
+  /** Fields are what processes map: the decisions, the inputs they need, the results they give, and their types. */
   @Test
   void fieldChanges_ofAVersionAgainstTheFileOfTheProject() {
     String file = ProjectDmnFiles.load(ProjectDmnFiles.find(Project.current(), "discount").orElseThrow()).content();

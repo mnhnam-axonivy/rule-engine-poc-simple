@@ -30,17 +30,16 @@ import ch.ivyteam.ivy.scripting.objects.DateTime;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The callable <code>RuleEngine/Decide</code>, called by a Call Sub element of the process RuleTest, as a process
- * calls it: the test data is the input object. The versions are stored in the file area of the test application, the
- * DMN engine is replaced by {@link MockDmnEngine}.
+ * Tests <code>RuleEngine/Decide</code> through a Call Sub element of the process RuleTest, with the test data as input
+ * object. Versions are stored in the test application's file area. The DMN engine is {@link MockDmnEngine}.
  */
 @IvyProcessTest(enableWebServer = true)
 class TestDecide {
 
   private static final BpmProcess RULE_TEST = BpmProcess.name("RuleTest");
-  /** The start whose Call Sub element writes the results into the test data, the input object. */
+  /** Start whose Call Sub writes the results into the test data itself. */
   private static final String INTO_THE_DATA = "decide";
-  /** The start whose Call Sub element writes the results into a new Recommendation, in.recommendation. */
+  /** Start whose Call Sub writes the results into a new Recommendation, assigned to in.recommendation. */
   private static final String INTO_A_RECOMMENDATION = "decideRecommendation";
 
   @BeforeEach
@@ -51,7 +50,7 @@ class TestDecide {
     fixture.var(Var.TIMEOUT_SECONDS, "10");
   }
 
-  /** Each input reads the field of the input object with its name, the result fills the field with its name. */
+  /** Inputs are read from, and results written to, the fields of the same name. */
   @Test
   void inputsAndResults_areTheFieldsWithTheirNames(BpmClient client) {
     TestStore.store("mock-discount", "discount:number", "amount:number", "type", "approved:boolean");
@@ -94,7 +93,7 @@ class TestDecide {
     assertThat(result.getDiscount()).as("a null result clears the field").isNull();
   }
 
-  /** All decisions of the model: every result fills the field with its name; a result without a field is skipped. */
+  /** Decides the whole model. Each result fills the field of the same name. Results with no field are skipped. */
   @Test
   void wholeModel_everyResultFillsItsField(BpmClient client) {
     TestStore.store("mock-all", "any", "amount:number");
@@ -111,7 +110,7 @@ class TestDecide {
     assertThat(result.getType()).as("the field of its name").isEqualTo("Gold");
   }
 
-  /** With a result type, a new object of it gets the results; the Call Sub element assigns it. */
+  /** With a result type, the results go into a new object of that type. The Call Sub assigns it. */
   @Test
   void resultType_givesANewObject(BpmClient client) {
     TestStore.store("mock-objects", TestStore.dmn("mock-objects", "offer", List.of("product", "score:number"),
@@ -128,7 +127,7 @@ class TestDecide {
     assertThat(result.getRecommendation().getScore()).isEqualTo(0.5);
   }
 
-  /** Without a result type, each column of the one row fills the field of the input object with its name. */
+  /** Without a result type, each column of the single row fills the field of the same name in the input object. */
   @Test
   void withoutResultType_theColumnsFillTheInputObject(BpmClient client) {
     storeInPlace("amount:number");
@@ -141,7 +140,7 @@ class TestDecide {
     assertThat(result.getNextStep()).isEqualTo("Gold customer");
   }
 
-  /** An input without a field of its name in the object is a mapping error that names it; nothing is evaluated. */
+  /** An input with no field of the same name is a mapping error that names it. Nothing is evaluated. */
   @Test
   void inputWithoutField_isAMappingError(BpmClient client) {
     storeInPlace("amount:number", "loyaltyLevel");
@@ -153,7 +152,7 @@ class TestDecide {
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
 
-  /** The model says one row, the DMN engine gives a list: no column is written, the call fails. */
+  /** The model promises one row but the engine returns a list: nothing is written and the call fails. */
   @Test
   void resultThatIsNotOneRow_raisesMappingError(BpmClient client) {
     storeInPlace("amount:number");
@@ -170,10 +169,7 @@ class TestDecide {
     assertThat(result.getDiscount().intValue()).as("the field keeps its value").isEqualTo(99);
   }
 
-  /**
-   * A decision with a type that is not supported is not evaluated: an input that is a date, or a table that gives
-   * every matching rule, e.g. with the hit policy COLLECT, whose result is a list.
-   */
+  /** Unsupported: a date input, or a table that returns every matching rule (e.g. hit policy COLLECT) as a list. */
   @Test
   void decisionWithATypeThatIsNotSupported_isNotEvaluated(BpmClient client) {
     TestStore.store("mock-discount", "discount:number", "amount:date");
@@ -192,7 +188,7 @@ class TestDecide {
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
 
-  /** The model declares a text, the field is a number: nothing is sent. */
+  /** The model declares a text but the field is a number. Nothing is sent. */
   @Test
   void inputOfAnotherTypeThanItsField_raisesMappingError(BpmClient client) {
     TestStore.store("mock-discount", "discount:number", "amount:string");
@@ -205,7 +201,7 @@ class TestDecide {
     assertThat(MockDmnEngine.calls("evaluate")).isEmpty();
   }
 
-  /** A field of another type is no input, here a date: the message names its field and what is supported. */
+  /** A date field cannot be an input. The message names the field and the supported types. */
   @Test
   void fieldOfATypeThatIsNotSupported_isNoInput(BpmClient client) {
     TestStore.store("mock-types", "check:boolean", "amount:number", "orderDate");
@@ -220,7 +216,7 @@ class TestDecide {
     assertThat(MockDmnEngine.calls("evaluate")).as("nothing is sent").isEmpty();
   }
 
-  /** A field that is neither a text, a number nor a truth value takes no result, here the list in.positions. */
+  /** Only text, number and truth value fields take results, so the list in.positions does not. */
   @Test
   void fieldOfATypeThatIsNotSupported_takesNoResult(BpmClient client) {
     TestStore.store("mock-positions", "positions", "amount:number");
@@ -260,7 +256,7 @@ class TestDecide {
     assertThat(input.get("quantity").asInt()).as("the Integer field in.quantity").isEqualTo(3);
   }
 
-  /** An error of the decision is a BPMN error that reaches the Error Boundary Event on the Call Sub element. */
+  /** A decision error is a BPMN error, caught by the Error Boundary Event on the Call Sub. */
   @Test
   void dmnError_reachesTheCaller(BpmClient client) {
     TestStore.store("mock-discount", "discount:number", "amount:number");
@@ -307,7 +303,7 @@ class TestDecide {
     assertThat(result.getErrorMessage()).contains("No decision given");
   }
 
-  /** The .dmn file of the project that calls is stored as a version with its first evaluation, once. */
+  /** The calling project's .dmn file is stored on its first evaluation, and not again. */
   @Test
   void dmnFileOfTheProject_isStoredAsVersion_once(BpmClient client) {
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":15}"));
@@ -348,8 +344,8 @@ class TestDecide {
   }
 
   /**
-   * A rule owner added an input in the Portal: the file does not know it, the version that answers needs it. The
-   * input object has a field of its name already.
+   * A rule owner added an input in the Portal. The project file lacks it, but the active version needs it. The input
+   * object already has a field of the same name.
    */
   @Test
   void versionFromThePortal_answers_withTheInputsItNeeds(BpmClient client) {
@@ -374,7 +370,7 @@ class TestDecide {
     assertThat(VersionStore.current().versions("discount")).as("the unchanged file is not stored again").hasSize(2);
   }
 
-  /** A version from the project is replaced by the file: the file says what is needed. */
+  /** A stored project version is replaced by the project's file, which defines the inputs. */
   @Test
   void versionFromTheProject_isReplacedByTheFile(BpmClient client) {
     TestStore.store("discount", TestStore.dmn("discount", "discount:number", "purchaseAmount:number", "type", "country", "segment"),
@@ -408,7 +404,7 @@ class TestDecide {
         inputs), VersionSource.API, null);
   }
 
-  /** Calls <code>RuleEngine/Decide</code> with the test data as input object, the results go into it. */
+  /** Calls <code>RuleEngine/Decide</code> with the test data as input object. The results go into it. */
   static TestData run(BpmClient client, String decision, TestData data) {
     return data(execute(client, INTO_THE_DATA, decision, data));
   }

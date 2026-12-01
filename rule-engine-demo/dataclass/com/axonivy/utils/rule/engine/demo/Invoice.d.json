@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.axonivy.com/14.0/project/data-class.json",
   "simpleName": "Invoice",
   "namespace": "com.axonivy.utils.rule.engine.demo",
-  "comment": "An invoice with its lines. The callable RuleEngine/Decide reads the inputs customerTier and orderAmount of the decision from it, and writes its results into discountPercent and discountReason.",
+  "comment": "An invoice with its lines. RuleEngine/Decide reads the inputs customerTier and orderAmount from it and writes the results discountPercent and discountReason back.",
   "fields": [
     {
       "name": "number"
     },
     {
       "name": "customer",
-      "comment": "The rules do not read it: a rule owner may add it as an input in the Portal."
+      "comment": "Not read by the rules. A rule owner may add it as an input in the Portal."
     },
     {
       "name": "customerTier",
@@ -31,7 +31,7 @@
     },
     {
       "name": "discountReason",
-      "comment": "Decided by the rules: which rule gave the discount"
+      "comment": "Which rule gave the discount. Decided by the rules"
     },
     {
       "name": "discountAmount",

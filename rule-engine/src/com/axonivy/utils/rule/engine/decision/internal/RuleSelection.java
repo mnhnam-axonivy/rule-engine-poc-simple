@@ -9,7 +9,7 @@ import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 
 /**
- * What a call evaluates: a decision of a model, or all decisions of the model.
+ * The decision of a model to evaluate, or all of its decisions.
  *
  * @param decision null for all decisions of the model
  */
@@ -21,12 +21,12 @@ record RuleSelection(String model, String decision) {
         + "or name the model for all of its decisions.";
   }
 
-  /** Between the model and the decision: <code>invoice-discount#discount</code>. */
+  /** Separates model and decision, as in <code>invoice-discount#discount</code>. */
   private static final String SEPARATOR = "#";
 
   /**
-   * @param value the parameter <code>decision</code> of <code>RuleEngine/Decide</code>: <code>model#decision</code>,
-   *        or <code>model</code> for all decisions of the model
+   * @param value the <code>decision</code> parameter of <code>RuleEngine/Decide</code>:
+   *        <code>model#decision</code>, or <code>model</code> for all its decisions
    */
   static RuleSelection of(String value) {
     String trimmed = StringUtils.trimToEmpty(value);
@@ -39,19 +39,19 @@ record RuleSelection(String model, String decision) {
     return new RuleSelection(model.trim(), decision);
   }
 
-  /** @return what is evaluated, for a message */
+  /** Returns what is evaluated, in words for messages. */
   String described() {
     return decision == null ? "the model '" + model + "'" : "the decision '" + decision + "' in model '" + model + "'";
   }
 
-  /** @return the selected decisions of the model: the one, or all of them */
+  /** Returns the selected decision, or all decisions of the model. */
   List<DmnModelInfo.Decision> decisions(DmnModelInfo info) {
     return decision == null ? info.decisions() : info.decision(decision).map(List::of).orElse(List.of());
   }
 
   /**
-   * @return the inputs the selected decisions need in the version. The version may not be the file of the project: a
-   *         version that a rule owner activated in the Portal stays active, and may need other inputs.
+   * Returns the inputs the selected decisions need in this version. They may differ from the project's .dmn file,
+   * because a version a rule owner activated in the Portal stays active.
    */
   List<String> inputNames(ModelVersion version, DmnModelInfo info) {
     if (decision == null) {

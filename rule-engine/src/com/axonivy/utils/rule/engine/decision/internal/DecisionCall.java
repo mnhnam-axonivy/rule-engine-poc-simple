@@ -24,9 +24,8 @@ import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * One evaluation of a selected decision, for <code>RuleEngine.decide</code>: the active version of the model, the
- * inputs it needs, the evaluation, and the results of the selected decisions. A changed .dmn file is stored as a new
- * version first.
+ * One evaluation of the selected decisions with the active model version, for <code>RuleEngine.decide</code>.
+ * A changed .dmn file is stored as a new version first.
  *
  * @param inputs the inputs the selected decisions need in the active version
  */
@@ -42,7 +41,7 @@ record DecisionCall(RuleSelection selection, RuleEngineClient client, VersionSto
     String VERSION_NOT_REMEMBERED = "Rule engine: version %d of model '%s' not stored on the case: %s";
   }
 
-  /** @throws IllegalArgumentException if the model cannot be read or the decision is not in it */
+  /** @throws IllegalArgumentException if the model cannot be read or lacks the decision */
   static DecisionCall prepare(RuleSelection selection) {
     RuleEngineConfig config = RuleEngineConfig.fromVariables();
     RuleEngineClient client = RuleEngine.client(config);
@@ -65,9 +64,9 @@ record DecisionCall(RuleSelection selection, RuleEngineClient client, VersionSto
   }
 
   /**
-   * Evaluates the active version with the inputs; the case remembers the version that decided.
+   * Evaluates the active version and records it on the case.
    *
-   * @return the results of the selected decisions by their names: the one, or all of the model
+   * @return the results of the selected decisions, by decision name
    */
   Map<String, Object> evaluate(Map<String, Object> input) {
     var request = EvaluateRequest.builder().decision(selection.decision()).input(input).build();
@@ -81,17 +80,16 @@ record DecisionCall(RuleSelection selection, RuleEngineClient client, VersionSto
     return results;
   }
 
-  /** @return the output columns of a decision that has several, empty if it gives a single result */
+  /** Returns the output columns of a decision that has several; empty if it gives a single result. */
   List<String> columns(String decision) {
     var outputs = info.decision(decision).map(DmnModelInfo.Decision::outputs).orElse(List.of());
     return outputs.size() > 1 ? outputs.stream().map(DmnModelInfo.Output::name).toList() : List.of();
   }
 
   /**
-   * A changed .dmn file is stored as a new version before it is evaluated; a file that was never evaluated is stored
-   * with its first evaluation. The file is searched in the current project and the projects it requires, then in the
-   * projects that require it: the callable <code>RuleEngine/Decide</code> runs in the rule engine, the file is in the
-   * project that calls it.
+   * Stores the project's .dmn file as a new version before it is evaluated, if the file is new or changed.
+   * Searches the current project and the projects it requires, then the projects that require it. The callable
+   * <code>RuleEngine/Decide</code> runs in the rule-engine project, but the file is in the calling project.
    */
   private static void registerProjectFile(RuleEngineClient client, VersionStore store, String model) {
     projectFile(Project.current(), model).map(ProjectDmnFiles::load)
@@ -108,7 +106,7 @@ record DecisionCall(RuleSelection selection, RuleEngineClient client, VersionSto
         .findFirst());
   }
 
-  /** Traceability: the case remembers which version of the model made the decision. */
+  /** Stores the version that decided on the case, for traceability. */
   private static void rememberVersion(String model, int version) {
     try {
       var wfCase = Ivy.wfCase();
