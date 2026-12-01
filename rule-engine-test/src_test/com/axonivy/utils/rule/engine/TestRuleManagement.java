@@ -86,14 +86,18 @@ class TestRuleManagement {
     List<Map<String, Object>> models = (List<Map<String, Object>>) result(call("ruleManagementModels()", Map.of()));
 
     assertThat(models).extracting(model -> model.get("name"))
-        .as("sorted by name: the stored models and the .dmn files of rule-engine-test")
-        .containsSubsequence("discount", "invoice-approval");
+        .as("sorted by name: the stored models and the .dmn files of rule-engine-test and rule-engine-demo")
+        .containsSubsequence("discount", "invoice-approval", "invoice-discount");
     Map<String, Object> discount = byName(models, "discount");
     assertThat(discount).containsEntry("stored", true).containsEntry("activeVersion", 1)
         .containsEntry("versionCount", 1).containsEntry("decisions", List.of("discount"))
         .containsEntry("file", "discount.dmn");
     assertThat((String) discount.get("project")).startsWith("rule-engine-test");
     assertThat(byName(models, "invoice-approval")).containsEntry("stored", false).containsEntry("versionCount", 0);
+    Map<String, Object> demo = byName(models, "invoice-discount");
+    assertThat(demo).containsEntry("stored", false).containsEntry("file", "invoice-discount.dmn")
+        .containsEntry("decisions", List.of("discount"));
+    assertThat((String) demo.get("project")).as("a required project").startsWith("rule-engine-demo");
     assertThat(MockDmnEngine.calls()).as("listing needs no DMN engine").isEmpty();
   }
 
