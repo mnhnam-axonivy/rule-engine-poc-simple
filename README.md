@@ -114,6 +114,7 @@ Everything is under `com.axonivy.utils.rule.engine`.
 | `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
 | `decision` | `RuleErrors`, the BPMN errors of a decision; in `internal`, one decision evaluated with objects (`ObjectDecision`, `DecisionCall`) for `RuleEngine.decide` |
 | `mapping` | DMN values and the fields of objects: types (`DmnType`), conversion (`ValueConverter`), the fields found by name (`ObjectMapping`) |
+| `portal` | `RuleManagement`, the bridge to the Portal |
 | `utils` | `JsonUtils`, `IvyVar` |
 
 ## How the REST client is built
@@ -186,6 +187,27 @@ with one client. In the Ivy Engine the call has no HTTP round trip; the compilat
 
 Validating the demo model takes 22 ms (p50).
 
+## Rule Management in the Portal
+
+| Side | Where | What |
+| --- | --- | --- |
+| Rule engine | `rule-engine/process/Portal/RuleManagement.p.json`, `com.axonivy.utils.rule.engine.portal.RuleManagement` | The bridge. One start per call, every start answers `result` and `error`, made of JDK types only (String, Integer, Boolean, List, Map), so the Portal needs no class of the rule engine. |
+
+The contract, tested by `TestRuleManagement` in `rule-engine-test`:
+
+| Signature | Result |
+| --- | --- |
+| `ruleManagementModels()` | The stored models and the `.dmn` files of the projects that are not stored yet: name, stored, activeVersion, latestVersion, versionCount, decisions, project, file; pendingVersion and pendingFrom if the application brought a version that is not live (a draft from a project, newer than the active version). The Portal detects the rule engine by this start. |
+| `ruleManagementInfo()` | runtimeUrl (the URL of the DMN engine), reachable, editorLink (the process start of the editor dialog, to which `model` and `version` are added; null if `rule-engine-editor` is not deployed) |
+| `ruleManagementVersions(String)` | The versions of a model, newest first: version, status, source, author, description, createdAt, effectiveDate (live from), activatedBy, previousVersion |
+| `ruleManagementActivate(String,Integer,String)` | model, version, author |
+| `ruleManagementRollback(String,String)` | model, author |
+| `ruleManagementRetire(String,Integer)` | model, version: withdraws a version that is not active, e.g. a version of the application the rule owner does not want |
+
+`error` is null on success, else a map with `code` (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
+INVALID_MODEL, UNSUPPORTED_TYPE or INVALID_STATE, or FAILED), `message` and `details`. Listing versions needs no DMN
+engine; checking and saving in the editor dialog does.
+
 ## Decisions taken in this implementation
 
 - **One Ivy connector, the DMN engine of Apache KIE.** `rule-engine` holds everything of ours: the versions, the
@@ -216,3 +238,8 @@ Validating the demo model takes 22 ms (p50).
   `ProjectDmnFiles` reads the `.dmn` files from it as a zip (under `META-INF/ivy`), so `RuleEngine/Decide` and the
   Portal find them on an engine as in the Designer. Writing a file (`RuleEngine.export`) needs the project
   folder of the Designer.
+- **Rules change in the Portal, fields in the project**: a rule owner changes the rules of a model, its conditions
+  and their results. A version that also changes its fields, the decisions with the inputs they need and the results
+  they give, is stored as a draft and cannot go live from the Portal: the processes map the fields of the `.dmn` file
+  of the project. A developer changes that file the same way, adds the new fields to the objects the processes pass
+  to `RuleEngine/Decide` and deploys; then the version can be activated. Its row in the Portal says which fields it changes.
