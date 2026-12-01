@@ -28,7 +28,7 @@
     </dependency>
     <dependency>
       <groupId>com.axonivy.utils.ruleengine</groupId>
-      <artifactId>rule-engine</artifactId>
+      <artifactId>rule-engine-demo</artifactId>
       <version>${project.version}</version>
       <type>iar</type>
     </dependency>

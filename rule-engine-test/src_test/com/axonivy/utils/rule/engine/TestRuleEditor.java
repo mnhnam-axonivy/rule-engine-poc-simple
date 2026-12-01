@@ -11,6 +11,7 @@ import com.axonivy.utils.rule.engine.editor.RuleEditorController.Notice;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
@@ -31,6 +32,18 @@ class TestRuleEditor {
     MockDmnEngine.reset();
     fixture.var(Var.URL, MockDmnEngine.url());
     TestStore.clear();
+  }
+
+  @Test
+  void anUnreachableDmnEngine_stopsChecksAndSaves(AppFixture fixture) {
+    var editor = RuleEditorController.open("invoice-discount", null);
+    fixture.var(Var.URL, "http://127.0.0.1:9");
+
+    editor.save(true);
+
+    assertThat(editor.isSaved()).isFalse();
+    assertThat(editor.getNotices()).extracting(Notice::severity).containsExactly("error");
+    assertThat(editor.getNotices().get(0).text()).contains("not reachable");
   }
 
   @Test
@@ -55,6 +68,15 @@ class TestRuleEditor {
 
     assertThat(editor.getDmn()).isEqualTo(DMN);
     assertThat(editor.getState()).isEqualTo("Version 1 · Retired");
+  }
+
+  @Test
+  void aModelThatIsNotStoredIsReadFromItsProject() {
+    var editor = RuleEditorController.open("invoice-discount", null);
+
+    assertThat(editor.getVersion()).isNull();
+    assertThat(editor.getState()).startsWith("File of project rule-engine-demo").endsWith("not stored yet");
+    assertThat(editor.getDmn()).contains("<definitions").contains("Silver customer");
   }
 
   @Test
@@ -95,6 +117,28 @@ class TestRuleEditor {
   }
 
   @Test
+  void saveAndActivate_isAVersionOfTheRuleOwner() {
+    var editor = RuleEditorController.open("invoice-discount", null);
+    editor.setDescription("Gold 20");
+
+    editor.save(true);
+
+    assertThat(editor.isSaved()).isTrue();
+    assertThat(editor.getState()).isEqualTo("Version 1 · Active");
+    assertThat(editor.getNotices()).containsExactly(new Notice("info", "Version 1 of invoice-discount is saved and active."));
+    assertThat(editor.getDescription()).as("ready for the next change").isNull();
+    ModelVersion stored = VersionStore.current().versions("invoice-discount").get(0);
+    assertThat(stored.source()).isEqualTo(VersionSource.PORTAL);
+    assertThat(stored.description()).isEqualTo("Gold 20");
+    assertThat(stored.author()).isEqualTo(Ivy.session().getSessionUserName());
+    assertThat(MockDmnEngine.calls("validate")).as("the DMN engine checks it first").hasSize(1);
+
+    editor.save(true);
+    assertThat(editor.getNotices()).containsExactly(
+        new Notice("info", "The model equals version 1 of invoice-discount, no new version was created."));
+  }
+
+  @Test
   void saveAsDraft_staysADraft() {
     TestStore.store("discount", DMN, VersionSource.API, null);
     var editor = RuleEditorController.open("discount", null);
@@ -106,6 +150,19 @@ class TestRuleEditor {
     assertThat(editor.getState()).isEqualTo("Version 2 · Draft");
     assertThat(editor.getNotices()).containsExactly(new Notice("info", "Version 2 of discount is saved as draft."));
     assertThat(VersionStore.current().versions("discount").get(0).description()).isNull();
+  }
+
+  @Test
+  void aModelWithErrors_isRefusedWithTheFindings() {
+    MockDmnEngine.onValidate(call -> MockDmnEngine.findings("Rule 3: the input entry 'Goldd' is not an allowed value"));
+    var editor = RuleEditorController.open("invoice-discount", null);
+
+    editor.save(true);
+
+    assertThat(editor.isSaved()).isFalse();
+    assertThat(editor.getNotices()).extracting(Notice::severity).containsExactly("error", "warn");
+    assertThat(editor.getNotices().get(1).text()).isEqualTo("ERROR: Rule 3: the input entry 'Goldd' is not an allowed value");
+    assertThat(VersionStore.current().exists("invoice-discount")).as("nothing is stored").isFalse();
   }
 
   @Test

@@ -29,6 +29,7 @@ DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 | --- | --- |
 | [rule-engine](rule-engine) | Ivy connector: the callable `RuleEngine/Decide`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine container, mapping and the Java API `RuleEngine`. |
 | [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
+| [rule-engine-demo](rule-engine-demo) | The demo: an invoice with five lines whose discount is decided by one decision table, `dmn/invoice-discount.dmn`, from the customer tier and the order amount; a page to change the invoice and see the rule that decided. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and against the real container. |
 | [portal](portal), [portal-components](portal-components) | Axon Ivy Portal 14.0.1.2 with the tab **Rule Management** in its Admin Settings. Not part of the Maven build of the rule engine, see [Rule Management in the Portal](#rule-management-in-the-portal). |
 
@@ -55,6 +56,26 @@ docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 --restart unless
 
 The container needs no volume: the versions are files of the Ivy application, see
 [Where the versions are](#where-the-versions-are).
+
+Import `rule-engine`, `rule-engine-demo` and `rule-engine-editor` into the Designer and start
+`InvoicePricingDemo/start.ivp`: an invoice with five lines and its discount, decided by the rules. Change the customer
+tier or a quantity and click **Apply rules**. Change the rules in the Portal or in the editor dialog of
+`rule-engine-editor`, or change the `.dmn` file of the project, and apply them again.
+
+The DMN engine on its own: check a file, and evaluate it with inputs (with [jq](https://jqlang.org)):
+
+```bash
+curl -X POST -H "Content-Type: application/xml" --data-binary @rule-engine-demo/dmn/invoice-discount.dmn \
+     http://localhost:8090/jitdmn/validate
+jq -n --rawfile model rule-engine-demo/dmn/invoice-discount.dmn \
+      '{model: $model, context: {customerTier: "Gold", orderAmount: 12000}}' \
+  | curl -X POST -H "Content-Type: application/json" --data-binary @- http://localhost:8090/jitdmn/dmnresult
+# {"decisionResults":[{"decisionName":"discount","evaluationStatus":"SUCCEEDED",
+#   "result":{"discountPercent":8,"discountReason":"Gold, order of 10,000 or more"},...}],...}
+```
+
+The engine evaluates every decision of the model. A decision whose inputs are missing fails without harming the
+others; the connector only looks at the decision it asked for.
 
 ## Build and test
 
