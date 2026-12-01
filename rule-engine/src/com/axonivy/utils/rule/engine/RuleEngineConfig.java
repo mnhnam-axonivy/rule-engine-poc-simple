@@ -5,11 +5,11 @@ import java.time.Duration;
 import com.axonivy.utils.rule.engine.utils.IvyVar;
 
 /**
- * The settings of the rule engine connector, read from the variables <code>RuleEngine.*</code>.
+ * Settings of the rule engine connector, read from the variables <code>RuleEngine.*</code>.
  *
- * @param url of the DMN engine container, e.g. <code>http://localhost:8090</code>; empty if it is not configured
- * @param timeout how long a call waits for the answer of the DMN engine
- * @param connectTimeout how long a call waits for the connection to the DMN engine
+ * @param url of the DMN engine container, e.g. <code>http://localhost:8090</code>. Empty if not configured.
+ * @param timeout how long a call waits for the DMN engine to answer
+ * @param connectTimeout how long a call waits to connect to the DMN engine
  * @param logRequests whether every call and its answer are logged
  */
 public record RuleEngineConfig(
@@ -45,7 +45,7 @@ public record RuleEngineConfig(
     return Duration.ofMillis(Math.max(1, Math.round(seconds.doubleValue() * 1000)));
   }
 
-  /** @return the seconds of the variable; its default if it is not set, not a number or not above zero */
+  /** Returns the variable in seconds, or the default if it is not set, not a number, or not above zero. */
   private static Duration seconds(String variable, double defaultSeconds) {
     double seconds = IvyVar.decimal(variable, defaultSeconds);
     return seconds(seconds <= 0 ? defaultSeconds : seconds);

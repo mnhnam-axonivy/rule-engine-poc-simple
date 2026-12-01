@@ -5,12 +5,12 @@ import org.apache.commons.lang3.math.NumberUtils;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
-/** Reads the variables of the application, with a default for a value that is not set or not readable. */
+/** Reads the application's variables. A value that is not set or not readable gives the default. */
 public final class IvyVar {
 
   private IvyVar() {}
 
-  /** @return true or false as the variable says, ignoring case; the default for any other value */
+  /** Accepts "true" and "false" in any case. Any other value gives the default. */
   public static boolean bool(String name, boolean defaultValue) {
     String value = StringUtils.trimToEmpty(Ivy.var().get(name));
     if (Boolean.TRUE.toString().equalsIgnoreCase(value)) {
@@ -22,7 +22,7 @@ public final class IvyVar {
     return defaultValue;
   }
 
-  /** @return the value without blanks around it; empty if it is not set */
+  /** @return the trimmed value, empty if it is not set */
   public static String text(String name) {
     return StringUtils.trimToEmpty(Ivy.var().get(name));
   }

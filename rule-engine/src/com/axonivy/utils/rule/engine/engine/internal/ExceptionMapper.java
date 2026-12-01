@@ -28,9 +28,7 @@ public final class ExceptionMapper {
 
   private ExceptionMapper() {}
 
-  /**
-   * @param ex what the REST client threw: its cause is the failure of the connection, e.g. a timeout
-   */
+  /** @param ex what the REST client threw. Its cause is the connection failure, e.g. a timeout. */
   public static RuntimeException map(String baseUrl, Exception ex) {
     if (ex instanceof RuleEngineException known) {
       return known;
@@ -56,13 +54,13 @@ public final class ExceptionMapper {
     return new RuleEngineException(FAILED.formatted(baseUrl, ex.getMessage()), ex);
   }
 
-  /** @param response the error answer that JAX-RS hands over with its WebApplicationException */
+  /** @param response the error answer of a JAX-RS WebApplicationException */
   public static RuleEngineApiException answer(Response response) {
     String body = response.hasEntity() ? response.readEntity(String.class) : null;
     return answer(response.getStatus(), body);
   }
 
-  /** The JIT runner answers 400 with the message of the DMN engine when it cannot read the model. */
+  /** The JIT runner answers 400 with the DMN engine's message if it cannot read the model. */
   public static RuleEngineApiException answer(int status, String body) {
     String text = body == null ? "" : body.strip();
     if (status == BAD_REQUEST) {

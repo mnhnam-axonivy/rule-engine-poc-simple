@@ -19,9 +19,8 @@ import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * The dialog RuleEditor without its page: what it opens, what a check says, what a save stores. The page runs the
- * DMN editor of Apache KIE in the browser and hands the DMN over; here the test does. The DMN engine is replaced by
- * {@link MockDmnEngine}.
+ * The dialog RuleEditor without its page. In the browser, the page runs the Apache KIE DMN editor and hands over the
+ * DMN. Here the test does that. {@link MockDmnEngine} stands in for the DMN engine.
  */
 @IvyProcessTest(enableWebServer = true)
 class TestRuleEditor {

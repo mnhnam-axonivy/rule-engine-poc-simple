@@ -23,11 +23,11 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Stand-in for the DMN engine container, served by this project as a REST service: the client of the connector calls
- * it over HTTP as it calls the JIT runner of Apache KIE, so the tests need no container. Set the variable
- * <code>RuleEngine.Url</code> to {@link #url()}.
- * <p>Like the JIT runner, it keeps nothing: every call carries the DMN file. Unless a test says otherwise, it accepts
- * every model, and every decision of a model succeeds without a result.</p>
+ * Stand-in for the DMN engine container, served by this project as a REST service. The connector calls it over HTTP
+ * just like the Apache KIE JIT runner, so the tests need no container. Set the variable <code>RuleEngine.Url</code>
+ * to {@link #url()}.
+ * <p>Like the JIT runner, it is stateless: every call sends the DMN file. Unless a test sets other answers, it accepts
+ * every model and every decision succeeds with a null result.</p>
  */
 @Path(MockDmnEngine.PATH)
 @PermitAll // the connector calls without an Ivy session
@@ -54,7 +54,7 @@ public class MockDmnEngine {
     return Ivy.rest().client("mockDmnEngine").getUri().toASCIIString();
   }
 
-  /** Back to the default answers, without calls. */
+  /** Restores the default answers and forgets the recorded calls. */
   public static void reset() {
     CALLS.clear();
     evaluate = call -> everyDecisionSucceeds(call.dmn());
@@ -62,14 +62,14 @@ public class MockDmnEngine {
   }
 
   /**
-   * @param handler answers with the JSON of the result, see {@link #results(String)} and {@link #failed}; or with
-   *        another HTTP answer, see {@link #answer(int, String, String)}
+   * @param handler returns the result JSON, see {@link #results(String)} and {@link #failed}. For another HTTP
+   *        answer, it calls {@link #answer(int, String, String)}.
    */
   public static void onEvaluate(Function<Call, String> handler) {
     evaluate = handler;
   }
 
-  /** @param handler answers with the JSON of the findings, see {@link #findings(String...)} */
+  /** @param handler returns the findings JSON, see {@link #findings(String...)} */
   public static void onValidate(Function<Call, String> handler) {
     validate = handler;
   }
@@ -82,7 +82,7 @@ public class MockDmnEngine {
     return CALLS.stream().filter(call -> call.operation().equals(operation)).toList();
   }
 
-  /** @param resultsJson the result of each decision by its name, e.g. <code>{"discount":15}</code> */
+  /** @param resultsJson each decision's result by decision name, e.g. <code>{"discount":15}</code> */
   public static String results(String resultsJson) {
     var answer = MAPPER.createObjectNode();
     ArrayNode decisions = answer.putArray("decisionResults");
@@ -92,7 +92,7 @@ public class MockDmnEngine {
     return MAPPER.writeValueAsString(answer);
   }
 
-  /** The evaluation of the decision fails with this error, as when an input is missing. */
+  /** The decision fails with this error, as for a missing input. */
   public static String failed(String decision, String error) {
     var answer = MAPPER.createObjectNode();
     var failed = decision(answer.putArray("decisionResults"), decision, FAILED);
@@ -111,12 +111,12 @@ public class MockDmnEngine {
     return MAPPER.writeValueAsString(answer);
   }
 
-  /** What the JIT runner answers for a file it cannot read: HTTP 400 with the message of the DMN engine. */
+  /** HTTP 400 with the DMN engine's message, as the JIT runner answers for a file it cannot read. */
   public static String unreadable(String message) {
     return answer(BAD_REQUEST, MediaType.TEXT_PLAIN, message);
   }
 
-  /** Answers with another status than 200, e.g. 502 of a proxy in front of the engine. It never returns. */
+  /** Answers with a status other than 200, e.g. 502 from a proxy in front of the engine. It always throws. */
   public static String answer(int status, String type, String body) {
     throw new WebApplicationException(Response.status(status).type(type).entity(body).build());
   }

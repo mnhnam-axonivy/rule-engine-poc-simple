@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://json-schema.axonivy.com/14.0/config/rest-clients.json
 RestClients:
-  # Stand-in for the DMN engine container, served by this project: see MockDmnEngine
+  # Stand-in for the DMN engine container, served by this project. See MockDmnEngine.
   mockDmnEngine:
     Url: '{ivy.app.baseurl}/api/dmnMock'

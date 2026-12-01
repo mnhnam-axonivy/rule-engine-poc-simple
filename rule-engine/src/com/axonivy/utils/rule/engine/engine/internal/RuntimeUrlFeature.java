@@ -9,8 +9,8 @@ import jakarta.ws.rs.core.Feature;
 import jakarta.ws.rs.core.FeatureContext;
 
 /**
- * Sends each call to the base URL in the property {@value #BASE_URI} and keeps its path. Registered on the client
- * <code>ruleEngine</code> in rest-clients.yaml, whose own Url must have no path.
+ * Sends each call to the base URL in the property {@value #BASE_URI}, keeping the call's path. Registered on the
+ * client <code>ruleEngine</code> in rest-clients.yaml. That client's own Url must have no path.
  */
 public class RuntimeUrlFeature implements Feature {
 

@@ -14,11 +14,11 @@ import ch.ivyteam.ivy.process.call.SubProcessSearchFilter.SearchScope;
 import ch.ivyteam.ivy.security.exec.Sudo;
 
 /**
- * The connection of the Portal to the Axon Ivy Rules Engine, without a dependency on it.
+ * Connects the Portal to the Axon Ivy Rules Engine without a dependency on it.
  *
- * <p>The rule engine project offers the callable sub process <code>Portal/RuleManagement</code>. Like Smart Workflow,
- * it is found by its signatures in the security context: without it the Portal shows no Rule Management and works as
- * before. Only JDK types cross, so the Portal needs no class of the rule engine.</p>
+ * <p>The rule engine project offers the callable sub process <code>Portal/RuleManagement</code>. As with Smart
+ * Workflow, the Portal finds it by its signatures in the security context. Without it, the Portal shows no Rule
+ * Management and works as before. Only JDK types cross, so the Portal needs no class of the rule engine.</p>
  *
  * <p>Every call answers with a result and an error, see {@link RuleEngineAnswer}.</p>
  */
@@ -46,7 +46,7 @@ public final class RuleEngineBridge {
     }
   }
 
-  /** runtimeUrl (of the DMN engine), reachable and editorLink (the start of the DMN editor dialog) */
+  /** Answers runtimeUrl (of the DMN engine), reachable and editorLink (start of the DMN editor dialog). */
   public static RuleEngineAnswer info() {
     return call(INFO, null);
   }

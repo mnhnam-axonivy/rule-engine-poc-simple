@@ -33,7 +33,7 @@ public class RequestLogFilter implements ClientRequestFilter, ClientResponseFilt
     String body = "";
     if (response.hasEntity()) {
       byte[] bytes = response.getEntityStream().readAllBytes();
-      // the stream can be read once: hand the client a fresh one
+      // the stream can be read only once, so give the client a fresh one
       response.setEntityStream(new ByteArrayInputStream(bytes));
       body = new String(bytes, StandardCharsets.UTF_8);
     }

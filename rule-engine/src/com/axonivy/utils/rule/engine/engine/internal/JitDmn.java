@@ -7,7 +7,7 @@ import com.axonivy.utils.rule.engine.engine.DmnResult;
 import com.axonivy.utils.rule.engine.engine.entity.Message;
 
 /**
- * The JSON of the Apache KIE JIT runner, see jitexecutor-dmn of incubator-kie-kogito-apps.
+ * JSON of the Apache KIE JIT runner. See jitexecutor-dmn in incubator-kie-kogito-apps.
  */
 public final class JitDmn {
 
@@ -42,7 +42,7 @@ public final class JitDmn {
         finding.sourceId());
   }
 
-  /** The engine answers ERROR, WARN or INFO; a finding without severity is taken as an error. */
+  /** The engine answers ERROR, WARN or INFO. A finding without severity counts as an error. */
   private static String severity(String severity) {
     return severity == null || severity.isBlank() ? Message.ERROR : severity;
   }

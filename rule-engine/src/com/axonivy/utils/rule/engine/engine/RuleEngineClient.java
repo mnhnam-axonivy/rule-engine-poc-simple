@@ -23,8 +23,8 @@ import jakarta.ws.rs.core.GenericType;
 import jakarta.ws.rs.core.MediaType;
 
 /**
- * Client of the DMN engine container, the Apache KIE JIT runner, through the Axon Ivy REST client
- * <code>ruleEngine</code> of rest-clients.yaml. The engine keeps nothing: every call carries the DMN file.
+ * Client of the DMN engine container, the Apache KIE JIT runner. It calls through the Axon Ivy REST client
+ * <code>ruleEngine</code> of rest-clients.yaml. The engine is stateless, so every call sends the DMN file.
  */
 public class RuleEngineClient {
 
@@ -103,11 +103,11 @@ public class RuleEngineClient {
 
   private Invocation.Builder request(WebTarget target) {
     return target.request(MediaType.APPLICATION_JSON)
-        // the URL of the REST client in rest-clients.yaml is a placeholder: RuntimeUrlFeature replaces it by baseUrl
+        // RuntimeUrlFeature replaces the placeholder URL of rest-clients.yaml with baseUrl
         .property(RuntimeUrlFeature.BASE_URI, baseUrl)
         .property(JerseyProperties.CONNECT_TIMEOUT, connectTimeoutMillis)
         .property(JerseyProperties.READ_TIMEOUT, readTimeoutMillis)
-        // Axon Ivy REST services, like the stand-in of the tests, refuse modifying calls without it (CSRF protection)
+        // CSRF protection: Axon Ivy REST services, like the test stand-in, refuse modifying calls without it
         .header(Headers.REQUESTED_BY, Headers.REQUESTED_BY_IVY);
   }
 

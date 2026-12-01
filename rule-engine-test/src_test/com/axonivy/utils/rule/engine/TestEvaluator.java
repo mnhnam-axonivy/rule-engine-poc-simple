@@ -18,9 +18,7 @@ import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.environment.AppFixture;
 
-/**
- * The DMN engine evaluates every decision of a model; the connector answers with the one that was asked for.
- */
+/** The DMN engine evaluates every decision of a model. The connector answers with the one asked for. */
 @IvyProcessTest(enableWebServer = true)
 class TestEvaluator {
 

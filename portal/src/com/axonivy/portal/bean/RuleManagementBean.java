@@ -30,9 +30,9 @@ import ch.ivy.addon.portalkit.util.PermissionUtils;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
- * The tab "Rule Management" of the Admin Settings: the rules (DMN models) of the Axon Ivy Rules Engine, their
- * versions, and the DMN editor to change them. Everything goes through {@link RuleEngineBridge}; the editor is the
- * dialog RuleEditor of the rule engine project, in an iframe (rule-management.js).
+ * The tab "Rule Management" of the Admin Settings. It shows the rules (DMN models) of the Axon Ivy Rules Engine and
+ * their versions, and opens the DMN editor. All calls go through {@link RuleEngineBridge}. The editor is the dialog
+ * RuleEditor of the rule engine project, shown in an iframe (see rule-management.js).
  */
 @Named
 @ViewScoped
@@ -60,7 +60,7 @@ public class RuleManagementBean implements Serializable {
     load();
   }
 
-  /** Reads the state of the DMN engine and the models again. */
+  /** Reloads the state of the DMN engine and the models. */
   public void refresh() {
     load();
   }
@@ -86,7 +86,7 @@ public class RuleManagementBean implements Serializable {
 
   // ── the editor ────────────────────────────────────────────────────────────────
 
-  /** Opens the active version of a rule, or the .dmn file of its project if it is not stored yet. */
+  /** Opens the active version, or the project's .dmn file if the rule is not stored yet. */
   public void edit(RuleModel model) {
     open(model.name(), null);
   }
@@ -109,7 +109,7 @@ public class RuleManagementBean implements Serializable {
     editing = true;
   }
 
-  /** The dialog says it is closed: back to the rules, which it may have changed. */
+  /** Called when the editor dialog closes. Reloads the rules, since it may have changed them. */
   public void closeEditor() {
     editing = false;
     editorUrl = null;
@@ -196,7 +196,7 @@ public class RuleManagementBean implements Serializable {
 
   // ── what the page shows ───────────────────────────────────────────────────────
 
-  /** EL sees only the components of a record, so derived values come from here. */
+  /** EL sees only record components, so derived values come from the bean. */
   public String decisionNames(RuleModel model) {
     return String.join(", ", model.decisions());
   }
@@ -209,7 +209,7 @@ public class RuleManagementBean implements Serializable {
     return StringUtils.isBlank(source) ? "" : cms("Source/" + source);
   }
 
-  /** @return an ISO-8601 time of the runtime in the date format of the Portal */
+  /** Formats an ISO-8601 time of the runtime in the date format of the Portal. */
   public String time(String iso) {
     if (StringUtils.isBlank(iso)) {
       return "";
@@ -229,7 +229,7 @@ public class RuleManagementBean implements Serializable {
 
   // ── helpers ───────────────────────────────────────────────────────────────────
 
-  /** Admin Settings are for administrators; the bean checks it again, the tab is not the only way in. */
+  /** Admin Settings are for administrators. The bean checks again, as the tab is not the only way in. */
   private static boolean allowed() {
     if (PermissionUtils.isSessionUserHasAdminRole()) {
       return true;

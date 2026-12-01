@@ -8,11 +8,11 @@
   xmlns:pt="jakarta.faces.passthrough"
   xmlns:c="jakarta.tags.core">
 <!--
-  The tab "Rule Management" of the Admin Settings: the rules (DMN models) of the Axon Ivy Rules Engine.
-  ruleManagementBean: com.axonivy.portal.bean.RuleManagementBean. It reaches the rule engine through
-  com.axonivy.portal.rule.RuleEngineBridge, the Portal has no dependency on it.
-  The DMN editor is the dialog RuleEditor of the rule engine project, shown in an iframe. It says when it closes
-  (rule-management.js), then the list of rules comes back.
+  The tab "Rule Management" of the Admin Settings, for the rules (DMN models) of the Axon Ivy Rules Engine.
+  ruleManagementBean is com.axonivy.portal.bean.RuleManagementBean. It calls the rule engine through
+  com.axonivy.portal.rule.RuleEngineBridge, so the Portal has no dependency on it.
+  The DMN editor is the dialog RuleEditor of the rule engine project, shown in an iframe. When it closes
+  (rule-management.js), the list of rules comes back.
 -->
 <cc:interface componentType="IvyComponent">
 </cc:interface>
@@ -103,7 +103,7 @@
       </p:dataTable>
     </h:form>
 
-    <!-- THE DMN EDITOR: the dialog RuleEditor of the rule engine project -->
+    <!-- THE DMN EDITOR -->
     <h:panelGroup id="rule-editor" layout="block" rendered="#{ruleManagementBean.editing}">
       <iframe class="rule-editor-frame block w-full border-none" src="#{ruleManagementBean.editorUrl}"
         title="#{ivy.cms.co(cmsPath.concat('Edit'))}" />

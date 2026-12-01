@@ -22,7 +22,7 @@ import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
-/** The answers of {@link RuleManagement}, made of JDK types only: the Portal reads them without the rule engine. */
+/** Answers of {@link RuleManagement}. They hold JDK types only, so the Portal reads them without the rule engine. */
 public final class RuleManagementAnswers {
 
   private interface Logs {
@@ -53,7 +53,7 @@ public final class RuleManagementAnswers {
 
   /**
    * @param activeVersion null if no version is active
-   * @param pending a version the application brought that is not live
+   * @param pending a version that came with the application but is not live
    */
   public static Map<String, Object> storedModel(String name, List<ModelVersion> versions, Integer activeVersion,
       DmnModelInfo shownInfo, Optional<ModelVersion> pending) {
@@ -105,9 +105,8 @@ public final class RuleManagementAnswers {
   }
 
   /**
-   * @return model, version, status, source, author, description, createdAt, effectiveDate (live from; in the
-   *         future if the activation is planned), activatedBy, previousVersion and created. Times are ISO-8601 texts,
-   *         enums their names.
+   * Times are ISO-8601 texts, enums their names. effectiveDate is when the version goes live. It is in the future if
+   * the activation is planned.
    */
   public static Map<String, Object> version(ModelVersion version) {
     var map = new LinkedHashMap<String, Object>();
