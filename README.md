@@ -29,6 +29,7 @@ DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 | --- | --- |
 | [rule-engine](rule-engine) | Ivy connector: the callable `RuleEngine/Decide`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine container, mapping and the Java API `RuleEngine`. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and against the real container. |
+| [portal](portal), [portal-components](portal-components) | Axon Ivy Portal 14.0.1.2, built from source. Build it with `mvn install -f portal-components` and `mvn verify -f portal`. |
 
 ## Build and test
 
