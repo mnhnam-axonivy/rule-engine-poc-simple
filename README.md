@@ -28,6 +28,7 @@ DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 | Module | Content |
 | --- | --- |
 | [rule-engine](rule-engine) | Ivy connector: the callable `RuleEngine/Decide`, the versions of the models in the file area of the application (`VersionStore`), client of the DMN engine container, mapping and the Java API `RuleEngine`. |
+| [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and against the real container. |
 | [portal](portal), [portal-components](portal-components) | Axon Ivy Portal 14.0.1.2, built from source. Build it with `mvn install -f portal-components` and `mvn verify -f portal`. |
 
@@ -58,10 +59,15 @@ The container needs no volume: the versions are files of the Ivy application, se
 ## Build and test
 
 Java 25 and Maven. The Ivy modules are built with the project-build-plugin, which runs the tests in an Ivy engine.
+The DMN editor of Apache KIE, `dist/index.js` of `@kie-tools/dmn-editor-standalone` as released, is committed in
+`rule-engine-editor/webContent/resources/js/dmn-editor-standalone-<version>/dmn-editor.js`, so no build downloads it and the
+Designer serves it too. To upgrade, put the file of the new release (`npm pack
+@kie-tools/dmn-editor-standalone@<version>`) into a folder with the new version and change the folder in
+`RuleEditor.xhtml`.
 
 | Command | What runs |
 | --- | --- |
-| `mvn verify` | The tests of the connector with a mocked DMN engine. No Docker. |
+| `mvn verify` | The tests of the connector (versions and their life cycle in the file area, the callable `RuleEngine/Decide`, evaluation of a version, Portal bridge, bundled editor) with a mocked DMN engine. No Docker. |
 
 A Maven build rewrites the `target` folders of the projects that a running Designer uses: stop the engine of the
 Designer first, or it redeploys the application.
@@ -192,6 +198,7 @@ Validating the demo model takes 22 ms (p50).
 | Side | Where | What |
 | --- | --- | --- |
 | Rule engine | `rule-engine/process/Portal/RuleManagement.p.json`, `com.axonivy.utils.rule.engine.portal.RuleManagement` | The bridge. One start per call, every start answers `result` and `error`, made of JDK types only (String, Integer, Boolean, List, Map), so the Portal needs no class of the rule engine. |
+| Rule engine editor | project `rule-engine-editor`: dialog `com.axonivy.utils.rule.engine.editor.RuleEditor`, `RuleEditorController`, process `RuleEditor/editRule.ivp` | The DMN editor for one rule: check it, save it as a draft or live. Any process calls the dialog, `start(String model, Integer version)`; the Portal opens the process start in an iframe and hears from the dialog (`postMessage`) when it closes. Its case and task carry the custom field `HIDE`, so the Portal lists neither. |
 
 The contract, tested by `TestRuleManagement` in `rule-engine-test`:
 
@@ -243,3 +250,8 @@ engine; checking and saving in the editor dialog does.
   they give, is stored as a draft and cannot go live from the Portal: the processes map the fields of the `.dmn` file
   of the project. A developer changes that file the same way, adds the new fields to the objects the processes pass
   to `RuleEngine/Decide` and deploys; then the version can be activated. Its row in the Portal says which fields it changes.
+- **The editor is a project of its own**: `rule-engine-editor` carries the KIE editor (11 MB), so a project that
+  only evaluates rules does not. The browser never talks to the DMN engine, which has no authentication; the dialog
+  checks and saves on the engine through the connector. Any process can use it, and the Portal shows it in an iframe
+  instead of embedding the KIE editor itself. For now anybody may open its process start; a permission comes
+  later.

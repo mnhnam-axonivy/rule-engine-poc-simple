@@ -1,0 +1,118 @@
+package com.axonivy.utils.rule.engine;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
+import com.axonivy.utils.rule.engine.editor.RuleEditorController;
+import com.axonivy.utils.rule.engine.editor.RuleEditorController.Notice;
+import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
+import com.axonivy.utils.rule.engine.test.mock.TestStore;
+import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.VersionSource;
+
+import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
+import ch.ivyteam.ivy.environment.AppFixture;
+import ch.ivyteam.ivy.environment.Ivy;
+
+/**
+ * The dialog RuleEditor without its page. In the browser, the page runs the Apache KIE DMN editor and hands over the
+ * DMN. Here the test does that. {@link MockDmnEngine} stands in for the DMN engine.
+ */
+@IvyProcessTest(enableWebServer = true)
+class TestRuleEditor {
+
+  private static final String DMN = "<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\" name=\"discount\"/>";
+
+  @BeforeEach
+  void setup(AppFixture fixture) {
+    MockDmnEngine.reset();
+    fixture.var(Var.URL, MockDmnEngine.url());
+    TestStore.clear();
+  }
+
+  @Test
+  void opensTheActiveVersion() {
+    TestStore.store("discount", DMN, VersionSource.API, null);
+
+    var editor = RuleEditorController.open("discount", null);
+
+    assertThat(editor.isOpened()).isTrue();
+    assertThat(editor.getDmn()).isEqualTo(DMN);
+    assertThat(editor.getVersion()).isEqualTo(1);
+    assertThat(editor.getState()).isEqualTo("Version 1 · Active");
+    assertThat(editor.getNotices()).isEmpty();
+  }
+
+  @Test
+  void opensAnOlderVersion() {
+    TestStore.store("discount", DMN, VersionSource.API, null);
+    TestStore.store("discount", TestStore.dmn("discount", "discount", "segment"), VersionSource.PORTAL, true);
+
+    var editor = RuleEditorController.open("discount", 1);
+
+    assertThat(editor.getDmn()).isEqualTo(DMN);
+    assertThat(editor.getState()).isEqualTo("Version 1 · Retired");
+  }
+
+  @Test
+  void anUnknownModel_isNotOpened() {
+    var editor = RuleEditorController.open("no-such-rule", null);
+
+    assertThat(editor.isOpened()).isFalse();
+    assertThat(editor.getNotices()).extracting(Notice::severity).containsExactly("error");
+    assertThat(editor.getNotices().get(0).text()).contains("no-such-rule");
+  }
+
+  @Test
+  void withoutAModel_isNotOpened() {
+    var editor = RuleEditorController.open(null, null);
+
+    assertThat(editor.isOpened()).isFalse();
+    assertThat(editor.getNotices()).containsExactly(new Notice("error", "Which rule? Start the editor with the name of a model."));
+  }
+
+  @Test
+  void check_saysWhatTheDmnEngineFound() {
+    TestStore.store("discount", DMN, VersionSource.API, null);
+    var editor = RuleEditorController.open("discount", null);
+
+    editor.check();
+    assertThat(editor.getNotices()).containsExactly(new Notice("info", "The model discount is valid."));
+
+    MockDmnEngine.onValidate(call -> """
+        [{"severity":"ERROR","message":"Missing output","sourceId":"_rule3"}]""");
+    editor.setDmn(DMN.replace("discount", "discount2"));
+    editor.check();
+    assertThat(editor.getNotices()).containsExactly(
+        new Notice("error", "The model discount has errors:"),
+        new Notice("warn", "ERROR: Missing output (_rule3)"));
+    assertThat(MockDmnEngine.calls("validate").get(1).dmn()).as("what the editor holds").contains("discount2");
+    assertThat(editor.isSaved()).isFalse();
+    assertThat(VersionStore.current().versions("discount")).as("a check stores nothing").hasSize(1);
+  }
+
+  @Test
+  void saveAsDraft_staysADraft() {
+    TestStore.store("discount", DMN, VersionSource.API, null);
+    var editor = RuleEditorController.open("discount", null);
+    editor.setDmn(TestStore.dmn("discount", "discount", "segment"));
+    editor.setDescription(" ");
+
+    editor.save(false);
+
+    assertThat(editor.getState()).isEqualTo("Version 2 · Draft");
+    assertThat(editor.getNotices()).containsExactly(new Notice("info", "Version 2 of discount is saved as draft."));
+    assertThat(VersionStore.current().versions("discount").get(0).description()).isNull();
+  }
+
+  @Test
+  void theDialogHasAProcessStart_thatThePortalOpens() {
+    var starts = Ivy.wf().findProcessStartsBySignature("editRule(String,Number)");
+
+    assertThat(starts).hasSize(1);
+    assertThat(starts.iterator().next().getLink().getRelative()).endsWith("/editRule.ivp");
+  }
+}
