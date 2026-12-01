@@ -62,7 +62,8 @@ Import `rule-engine`, `rule-engine-demo` and `rule-engine-editor` into the Desig
 tier or a quantity and click **Apply rules**. Change the rules in the Portal or in the editor dialog of
 `rule-engine-editor`, or change the `.dmn` file of the project, and apply them again.
 
-The DMN engine on its own: check a file, and evaluate it with inputs (with [jq](https://jqlang.org)):
+The DMN engine on its own: check a file, and evaluate it with inputs. In bash (Git Bash on Windows), with
+[jq](https://jqlang.org):
 
 ```bash
 curl -X POST -H "Content-Type: application/xml" --data-binary @rule-engine-demo/dmn/invoice-discount.dmn \
