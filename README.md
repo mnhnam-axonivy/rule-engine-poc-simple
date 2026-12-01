@@ -73,6 +73,7 @@ Everything is under `com.axonivy.utils.rule.engine`.
 | (root) | `RuleEngine`, the Java API; `RuleEngineConfig` |
 | `engine` | The DMN engine container: `RuleEngineClient` over REST, its result (`DmnResult`), findings and exceptions; in `internal` the JSON of the JIT runner and the parts of the REST client |
 | `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
+| `mapping` | DMN values and the fields of objects: types (`DmnType`), conversion (`ValueConverter`), the fields found by name (`ObjectMapping`) |
 | `utils` | `JsonUtils`, `IvyVar` |
 
 ## How the REST client is built
@@ -99,6 +100,9 @@ The connector calls the DMN engine in Java, with JAX-RS on the REST client of Ax
   no image to build and no code of ours in it.
 - **A `.dmn` file is written with the DMN editor**, e.g. the Apache KIE DMN editor for VS Code, and put into the
   folder `dmn` of the project. `RuleEngine/Decide` evaluates decisions of existing files.
+- **Mapping by name**: an input reads the field with its name of the input object, a result fills the field with
+  its name; a field of another type is a mapping error. A process whose fields have other names, or are spread over
+  several objects, hands over an object made for the decision, e.g. of a data class with the names of the inputs.
 - **Model names**: the name of a model is the file name of the `.dmn` file.
 - **Packed projects**: an engine keeps a deployed project as its `.iar`; `Project.directory()` is then that file.
   `ProjectDmnFiles` reads the `.dmn` files from it as a zip (under `META-INF/ivy`), so `RuleEngine/Decide` and the
