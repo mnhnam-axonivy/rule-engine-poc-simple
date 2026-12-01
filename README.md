@@ -41,3 +41,22 @@ Java 25 and Maven. The Ivy modules are built with the project-build-plugin, whic
 
 A Maven build rewrites the `target` folders of the projects that a running Designer uses: stop the engine of the
 Designer first, or it redeploys the application.
+
+## Packages of the connector
+
+Like Smart Workflow: a package per feature with its API, the details in `internal`, the data types in `entity`.
+Everything is under `com.axonivy.utils.rule.engine`.
+
+| Package | Content |
+| --- | --- |
+| `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
+
+## Decisions taken in this implementation
+
+- **A `.dmn` file is written with the DMN editor**, e.g. the Apache KIE DMN editor for VS Code, and put into the
+  folder `dmn` of the project. `RuleEngine/Decide` evaluates decisions of existing files.
+- **Model names**: the name of a model is the file name of the `.dmn` file.
+- **Packed projects**: an engine keeps a deployed project as its `.iar`; `Project.directory()` is then that file.
+  `ProjectDmnFiles` reads the `.dmn` files from it as a zip (under `META-INF/ivy`), so `RuleEngine/Decide` and the
+  Portal find them on an engine as in the Designer. Writing a file (`RuleEngine.export`) needs the project
+  folder of the Designer.
