@@ -9,6 +9,8 @@ Portal calls the agent of Smart Workflow: the decision, the object its inputs ar
 object that takes the results. It works in the released Designer. See [Calling a decision](#calling-a-decision). The
 DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 
+User documentation: [rule-engine-product/README.md](rule-engine-product/README.md).
+
 ```
  Axon Ivy                                        DMN engine (container of Apache KIE, no data)
  ┌───────────────────────────────┐              ┌──────────────────────────────────────┐
@@ -31,6 +33,7 @@ DMN engine is the JIT runner of Apache KIE in a container, called over REST.
 | [rule-engine-editor](rule-engine-editor) | The DMN editor dialog `RuleEditor` with the Apache KIE DMN editor (11 MB), for the Portal and any process. A project of its own beside the connector, which it requires: deploy it where rules are changed in the browser. |
 | [rule-engine-demo](rule-engine-demo) | The demo: an invoice with five lines whose discount is decided by one decision table, `dmn/invoice-discount.dmn`, from the customer tier and the order amount; a page to change the invoice and see the rule that decided. |
 | [rule-engine-test](rule-engine-test) | Tests of the connector: with a mocked DMN engine and against the real container. |
+| [rule-engine-product](rule-engine-product) | Market product: README, product.json. |
 | [portal](portal), [portal-components](portal-components) | Axon Ivy Portal 14.0.1.2 with the tab **Rule Management** in its Admin Settings. Not part of the Maven build of the rule engine, see [Rule Management in the Portal](#rule-management-in-the-portal). |
 
 ## Run it
