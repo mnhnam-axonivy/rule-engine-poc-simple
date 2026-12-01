@@ -13,6 +13,7 @@
     <module>rule-engine-editor</module>
     <module>rule-engine-demo</module>
     <module>rule-engine-test</module>
+    <module>rule-engine-product</module>
     <!-- Axon Ivy Portal, built from source with the rules projects -->
     <module>portal-components</module>
     <module>portal</module>
