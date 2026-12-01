@@ -10,6 +10,9 @@
     <!-- Ivy connector: callable RuleEngine/Decide, model versions, Apache KIE DMN engine as a Maven dependency -->
     <module>rule-engine</module>
     <module>rule-engine-test</module>
+    <!-- Axon Ivy Portal, built from source with the rules projects -->
+    <module>portal-components</module>
+    <module>portal</module>
   </modules>
 
   <build>
