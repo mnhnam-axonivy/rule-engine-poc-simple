@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
+import com.axonivy.utils.rule.engine.decision.internal.ObjectDecision;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
 import com.axonivy.utils.rule.engine.evaluation.Evaluator;
@@ -23,7 +24,8 @@ import ch.ivyteam.ivy.application.project.Project;
 
 /**
  * Java API of the Axon Ivy Rules Engine: evaluates decisions and manages the versions of DMN models.
- * <p>The methods serve a Rules UI. Versions are stored in the application's file area ({@link VersionStore}).
+ * <p>Processes call the callable <code>RuleEngine/Decide</code>, which calls {@link #decide(String, Object, Class)}.
+ * The other methods serve a Rules UI. Versions are stored in the application's file area ({@link VersionStore}).
  * Decisions are evaluated by the DMN engine container, the Apache KIE JIT runner, configured by the variables
  * <code>RuleEngine.*</code> ({@link RuleEngineClient}). A change is live as soon as the call returns.</p>
  *
@@ -42,6 +44,12 @@ public final class RuleEngine {
     String UNWRITABLE = "Cannot write %s";
     String NOT_CONFIGURED = "The URL of the DMN engine is not configured. Set the variable %s.";
   }
+
+  /**
+   * Prefix of the case custom field that stores the version of the model that decided, e.g.
+   * <code>ruleVersion_invoice-discount</code>.
+   */
+  public static final String VERSION_FIELD_PREFIX = "ruleVersion_";
 
   private RuleEngine() {}
 
@@ -73,6 +81,28 @@ public final class RuleEngine {
     var store = VersionStore.current();
     return Evaluator.evaluate(client(), store, store.active(model),
         EvaluateRequest.builder().decision(decision).input(input).build());
+  }
+
+  /**
+   * Evaluates a decision on the fields of objects, the way Smart Workflow maps agent results. Inputs are read from,
+   * and results written to, the fields of the same name. The callable <code>RuleEngine/Decide</code> calls this.
+   * The case records the version that decided, see {@link #VERSION_FIELD_PREFIX}.
+   *
+   * <pre><code>
+   * Discount discount = (Discount) RuleEngine.decide("invoice-discount#discount", invoice, Discount.class);
+   * RuleEngine.decide("invoice-discount#discount", invoice, null); // writes the results into invoice
+   * </code></pre>
+   *
+   * @param decision <code>model#decision</code>, or <code>model</code> for all its decisions
+   * @param input null if the decision needs no input
+   * @param resultType class of a new object for the results, with a public no-argument constructor; null writes
+   *        them into the input object
+   * @return the new result object, or the input object
+   * @throws ch.ivyteam.ivy.bpm.error.BpmError rule:engine:mapping, rule:engine:dmn, rule:engine:timeout or
+   *         rule:engine:unreachable, see {@link com.axonivy.utils.rule.engine.decision.RuleErrors}
+   */
+  public static Object decide(String decision, Object input, Class<?> resultType) {
+    return ObjectDecision.decide(decision, input, resultType);
   }
 
   /** Evaluates a decision with a given version, active or not, e.g. to test a draft before it goes live. */

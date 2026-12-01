@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.axonivy.com/14.0/project/process.json",
+  "id": "19A8D1C0FFEE00A1",
+  "kind": "CALLABLE_SUB",
+  "config": {
+    "data": "com.axonivy.utils.rule.engine.test.TestData"
+  },
+  "elements": [
+    {
+      "id": "s0",
+      "type": "CallSubStart",
+      "name": "decide(String,TestData)",
+      "config": {
+        "signature": "decide",
+        "input": {
+          "params": [
+            {
+              "name": "decision",
+              "type": "String",
+              "desc": "model#decision, or the model"
+            },
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": "The input object: the results go into it"
+            }
+          ],
+          "map": {
+            "out": "param.data",
+            "out.decision": "param.decision"
+          }
+        },
+        "result": {
+          "params": [
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": "The test data with the results, or errorCode and errorMessage"
+            }
+          ],
+          "map": {
+            "result.data": "in"
+          }
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 96,
+          "y": 64
+        },
+        "labelOffset": {
+          "x": 13,
+          "y": 37
+        }
+      },
+      "connect": [
+        {
+          "id": "c0a",
+          "to": "b0"
+        }
+      ]
+    },
+    {
+      "id": "b0",
+      "type": "SubProcessCall",
+      "name": [
+        "Decide",
+        "RuleEngine/Decide"
+      ],
+      "config": {
+        "processCall": "RuleEngine/Decide:decide(String,Object,Class)",
+        "call": {
+          "map": {
+            "param.decision": "in.decision",
+            "param.input": "in",
+            "param.resultType": "null"
+          }
+        },
+        "output": {
+          "map": {
+            "out": "result.result as com.axonivy.utils.rule.engine.test.TestData"
+          }
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 280,
+          "y": 64
+        },
+        "size": {
+          "width": 144,
+          "height": 60
+        }
+      },
+      "boundaries": [
+        {
+          "id": "x0",
+          "type": "ErrorBoundaryEvent",
+          "name": "rule:engine",
+          "config": {
+            "errorCode": "rule:engine",
+            "output": {
+              "code": [
+                "in.errorCode = error.getErrorCode();",
+                "in.errorMessage = error.getMessage();"
+              ]
+            }
+          },
+          "visual": {
+            "at": {
+              "x": 320,
+              "y": 96
+            }
+          },
+          "connect": [
+            {
+              "id": "c0x",
+              "to": "e0",
+              "via": [
+                {
+                  "x": 320,
+                  "y": 120
+                },
+                {
+                  "x": 464,
+                  "y": 120
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "connect": [
+        {
+          "id": "c0b",
+          "to": "e0"
+        }
+      ]
+    },
+    {
+      "id": "e0",
+      "type": "CallSubEnd",
+      "visual": {
+        "at": {
+          "x": 464,
+          "y": 64
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "type": "CallSubStart",
+      "name": "decideRecommendation(String,TestData)",
+      "config": {
+        "signature": "decideRecommendation",
+        "input": {
+          "params": [
+            {
+              "name": "decision",
+              "type": "String",
+              "desc": "model#decision, or the model"
+            },
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": "The input object; the results go into a new Recommendation"
+            }
+          ],
+          "map": {
+            "out": "param.data",
+            "out.decision": "param.decision"
+          }
+        },
+        "result": {
+          "params": [
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": "The test data with the results, or errorCode and errorMessage"
+            }
+          ],
+          "map": {
+            "result.data": "in"
+          }
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 96,
+          "y": 192
+        },
+        "labelOffset": {
+          "x": 13,
+          "y": 37
+        }
+      },
+      "connect": [
+        {
+          "id": "c1a",
+          "to": "b1"
+        }
+      ]
+    },
+    {
+      "id": "b1",
+      "type": "SubProcessCall",
+      "name": [
+        "Decide",
+        "RuleEngine/Decide"
+      ],
+      "config": {
+        "processCall": "RuleEngine/Decide:decide(String,Object,Class)",
+        "call": {
+          "map": {
+            "param.decision": "in.decision",
+            "param.input": "in",
+            "param.resultType": "com.axonivy.utils.rule.engine.test.Recommendation.class"
+          }
+        },
+        "output": {
+          "map": {
+            "out": "in",
+            "out.recommendation": "result.result as com.axonivy.utils.rule.engine.test.Recommendation"
+          }
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 280,
+          "y": 192
+        },
+        "size": {
+          "width": 144,
+          "height": 60
+        }
+      },
+      "boundaries": [
+        {
+          "id": "x1",
+          "type": "ErrorBoundaryEvent",
+          "name": "rule:engine",
+          "config": {
+            "errorCode": "rule:engine",
+            "output": {
+              "code": [
+                "in.errorCode = error.getErrorCode();",
+                "in.errorMessage = error.getMessage();"
+              ]
+            }
+          },
+          "visual": {
+            "at": {
+              "x": 320,
+              "y": 224
+            }
+          },
+          "connect": [
+            {
+              "id": "c1x",
+              "to": "e1",
+              "via": [
+                {
+                  "x": 320,
+                  "y": 248
+                },
+                {
+                  "x": 464,
+                  "y": 248
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "connect": [
+        {
+          "id": "c1b",
+          "to": "e1"
+        }
+      ]
+    },
+    {
+      "id": "e1",
+      "type": "CallSubEnd",
+      "visual": {
+        "at": {
+          "x": 464,
+          "y": 192
+        }
+      }
+    },
+    {
+      "id": "n0",
+      "type": "ProcessAnnotation",
+      "name": [
+        "Calls RuleEngine/Decide the way a process does. The test data is the input object.",
+        "decide writes the results into it. decideRecommendation writes them into a new in.recommendation.",
+        "A decision error reaches the Error Boundary Event on the Call Sub element."
+      ],
+      "visual": {
+        "at": {
+          "x": 280,
+          "y": 320
+        },
+        "size": {
+          "width": 624,
+          "height": 60
+        }
+      }
+    }
+  ]
+}
